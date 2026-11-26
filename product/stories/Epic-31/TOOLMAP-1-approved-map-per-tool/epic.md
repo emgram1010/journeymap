@@ -123,3 +123,12 @@ one more check in front of them, never a replacement.
 - **Not tested live:** "a published map edited again as a draft stays ok" (the rule reads only versions, so it holds by design).
 - **Found:** `deleteTableContentBulk` reported success_total 0 and deleted nothing; the rows were removed one by one. Use single deletes for cleanup.
 
+### Story 02 — the gate checks every write, in report mode (2026-11-26, Opus 5.5)
+
+- **Pushed (founder's yes):** `journey/tool_gate` (311; the live copy was still the drift-checked one), `usr/tool_gate_mode` (310; adds `outside_toolmap` and `inapp_toolmap`, both "report"), `ops/tool_maps_panel` (555), `GET ops/tool_maps` (708, Ops group, platform admins only). App: Health "Tool maps" panel (needs a frontend build to show).
+- **How report works:** the check runs only for writes, only when every other check passed. A missing map logs `toolmap.would_refuse` and marks the audit row `would_refuse` with E-TOOLMAP-001; the call goes ahead. Report never touches `$ok`, so the rule "an AI is refused on any failed check" cannot turn a report into a refusal. Enforce (story 05) refuses; a broken check refuses there too (E-TOOLMAP-002).
+- **Tests first:** `health/toolMapsModel.test.ts`, 7 tests (panel model, writes-only, report never sets `$ok`, fail closed, switches, admin-only). `npm test` 1191 of 1191, `tsc` clean. Error codes E-TOOLMAP-001/002 in the catalog.
+- **Live, outside assistant (real MCP):** a write (`update_journey_settings` on draft map 357) went ahead and logged one would-refuse with reason `no_map`; a read (`list_tags`) was not checked. Real traffic: another assistant in the founder's account was building maps 363/364 at the same time; its `update_stage_contract` calls all went ahead, each audited `would_refuse` / E-TOOLMAP-001. The panel function returns both modes on report and every event with its tool.
+- **Not tested live:** the in-app copilot surface (same code path, keyed by context `inapp`), and the Health panel on screen (not in the deployed build yet).
+- **Expected noise:** until story 03's maps are published, every AI write logs a would-refuse event.
+

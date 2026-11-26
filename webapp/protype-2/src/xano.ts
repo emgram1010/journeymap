@@ -1977,6 +1977,9 @@ export interface OpsToolCallsResponse {
 
 export const getOpsToolCalls = () => xanoRequest<OpsToolCallsResponse>('/ops/tool_calls', {baseUrl: getXanoOpsBaseUrl()});
 
+/** TOOLMAP-1 story 02 - Health page "Tool maps" panel: approved how-to-use maps per AI write tool. */
+export const getOpsToolMaps = () => xanoRequest<import('./health/toolMapsModel').ToolMapsPanelData>('/ops/tool_maps', {baseUrl: getXanoOpsBaseUrl()});
+
 /** COP-13 story 05 - Health page "Stronger model" panel (last 7 days, per UTC day and business). */
 export interface OpsStepUpRow {
   day: number;

@@ -1,6 +1,6 @@
 # US-TOOLMAP-1-02 — The gate checks every write, in report mode first
 
-**Epic:** TOOLMAP-1 · **Size:** M · **Model:** Opus 5.5 · **Status:** 📋 Not built
+**Epic:** TOOLMAP-1 · **Size:** M · **Model:** Opus 5.5 · **Status:** ✅ Built and live in report mode (2026-11-26)
 **Depends on:** 01
 
 ## Description

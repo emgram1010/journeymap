@@ -484,6 +484,165 @@ function "journey/tool_gate" {
       }
     }
 
+    // TOOLMAP-1 story 02: a WRITE needs an approved "how to use this tool" map (aim/tool_map_check,
+    // the one rule). Its own switch per surface (usr/tool_gate_mode: outside_toolmap /
+    // inapp_toolmap = off, report or enforce). Report logs what it WOULD refuse and changes nothing,
+    // for people AND for AI identities: it never touches $ok, so the "AI is refused on any failed
+    // check" rule below cannot turn a report into a refusal. Only enforce refuses (E-TOOLMAP-001), and
+    // enforce fails closed when the check itself breaks (E-TOOLMAP-002). Checked only when every
+    // other check passed, so a call already refused is not double-counted. Reads never reach it.
+    var $tm_key {
+      value = $caller.context ~ "_toolmap"
+    }
+
+    var $tm_mode_raw {
+      value = $modes|get:$tm_key:null
+    }
+
+    var $tm_mode {
+      value = "off"
+    }
+
+    conditional {
+      if ($tm_mode_raw == "report") {
+        var.update $tm_mode {
+          value = "report"
+        }
+      }
+
+      elseif ($tm_mode_raw == "enforce") {
+        var.update $tm_mode {
+          value = "enforce"
+        }
+      }
+    }
+
+    var $tm_checked {
+      value = ($ok == true && $kind == "write" && $tm_mode != "off")
+    }
+
+    var $tm_ok {
+      value = true
+    }
+
+    var $tm_reason {
+      value = ""
+    }
+
+    var $tm_map_id {
+      value = 0
+    }
+
+    var $tm_refused {
+      value = false
+    }
+
+    var $tm_would {
+      value = false
+    }
+
+    var $tm_code {
+      value = ""
+    }
+
+    var $tm_msg {
+      value = ""
+    }
+
+    conditional {
+      if ($tm_checked == true) {
+        var.update $tm_ok {
+          value = false
+        }
+
+        var.update $tm_reason {
+          value = "check_failed"
+        }
+
+        try_catch {
+          try {
+            function.run "aim/tool_map_check" {
+              input = {tool: $input.tool}
+            } as $tm
+
+            var.update $tm_ok {
+              value = ($tm.ok == true)
+            }
+
+            var.update $tm_reason {
+              value = $tm.reason
+            }
+
+            var.update $tm_map_id {
+              value = $tm.journey_map_id
+            }
+          }
+
+          catch {
+            // The check itself broke: $tm_ok stays false and the reason stays check_failed.
+          }
+        }
+
+        conditional {
+          if ($tm_ok == false) {
+            var.update $tm_code {
+              value = (($tm_reason == "check_failed") ? "E-TOOLMAP-002" : "E-TOOLMAP-001")
+            }
+
+            var.update $tm_msg {
+              value = (($tm_reason == "check_failed") ? ("Emgram could not check whether " ~ $input.tool ~ " has an approved map, so the action was stopped to be safe. Try again; if it keeps happening, tell support. (E-TOOLMAP-002)") : ("This AI action (" ~ $input.tool ~ ") has no approved how-to-use map yet (" ~ $tm_reason ~ "). Ask the owner to publish its map, then try again. (E-TOOLMAP-001)"))
+            }
+
+            var $tm_step {
+              value = (($tm_mode == "enforce") ? "toolmap.refused" : "toolmap.would_refuse")
+            }
+
+            var $tm_step_final {
+              value = (($tm_reason == "check_failed") ? "toolmap.check_failed" : $tm_step)
+            }
+
+            function.run "ops/log_event" {
+              input = {
+                feature    : "TOOLMAP-1"
+                step       : $tm_step_final
+                outcome    : "rejected"
+                severity   : "warn"
+                error_code : $tm_code
+                message    : $tm_msg
+                user_id    : $caller.user_id
+                account_id : $caller.account_id
+                entity_type: "journey_map"
+                entity_id  : $tm_map_id
+                metadata   : {tool: $input.tool, reason: $tm_reason, mode: $tm_mode, context: $caller.context, via: $caller.via}
+              }
+            } as $_tm_logged
+
+            conditional {
+              if ($tm_mode == "enforce") {
+                var.update $tm_refused {
+                  value = true
+                }
+
+                var.update $ok {
+                  value = false
+                }
+
+                var.update $code {
+                  value = $tm_code
+                }
+              }
+
+              else {
+                var.update $tm_would {
+                  value = true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
     var $recent_logs {
       value = 0
     }
@@ -514,7 +673,7 @@ function "journey/tool_gate" {
     }
 
     conditional {
-      if ($ok == false && $recent_logs < 60 && $action_refused == false && $pin_refused == false && $ai_unpinned == false && $research_refused == false && $aim_refused == false) {
+      if ($ok == false && $recent_logs < 60 && $action_refused == false && $pin_refused == false && $ai_unpinned == false && $research_refused == false && $aim_refused == false && $tm_refused == false) {
         function.run "ops/log_event" {
           input = {
             feature    : "COP-1"
@@ -541,17 +700,22 @@ function "journey/tool_gate" {
     }
 
     conditional {
-      if ($ok == false && ($mode == "enforce" || $action_refused == true || $pin_refused == true || $over_cap == true || $ai_unpinned == true || $research_refused == true || $aim_refused == true)) {
+      if ($ok == false && ($mode == "enforce" || $action_refused == true || $pin_refused == true || $over_cap == true || $ai_unpinned == true || $research_refused == true || $aim_refused == true || $tm_refused == true)) {
         var.update $verdict {
           value = "refused"
         }
       }
 
-      elseif ($ok == false) {
+      elseif ($ok == false || $tm_would == true) {
         var.update $verdict {
           value = "would_refuse"
         }
       }
+    }
+
+    // TOOLMAP-1: a call that went ahead in report mode records why it would have been refused.
+    var $audit_code {
+      value = (($code != "") ? $code : $tm_code)
     }
 
     var $audit_id {
@@ -571,7 +735,7 @@ function "journey/tool_gate" {
             context                : $caller.context
             via                    : $caller.via
             verdict                : $verdict
-            code                   : $code
+            code                   : $audit_code
           }
         } as $_audit
 
@@ -713,6 +877,12 @@ function "journey/tool_gate" {
       error = "That belongs to another business. This conversation works on one business only; switch business to work on it. (E-COP-038)"
     }
 
+    // TOOLMAP-1: no approved how-to-use map for this write tool — refused only when its switch is enforce.
+    precondition ($tm_refused == false) {
+      error_type = "accessdenied"
+      error = $tm_msg
+    }
+
     // COP-2: waiting for approval, person-only, or a bad approval — refused in any mode.
     precondition ($action_refused == false) {
       error_type = "accessdenied"
@@ -757,5 +927,6 @@ function "journey/tool_gate" {
     action_level: $action_level
     action_id : $action_id
     pin_architecture_id: $pin
+    toolmap   : $tm_reason
   }
 }

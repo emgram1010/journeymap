@@ -3546,5 +3546,25 @@
     "owner": "engineer",
     "severity": "error",
     "fix_hint": "Open the event: reason says what differs (rows_without_hash, hash_without_rows, count_differs, hash_differs). Do not edit frozen rows by hand; restore from a backup or republish the version."
+  },
+  "E-TOOLMAP-001": {
+    "code": "E-TOOLMAP-001",
+    "feature": "TOOLMAP-1",
+    "user_message": "This AI action has no approved how-to-use map yet. Ask the owner to publish its map.",
+    "what_happened": "An AI called a tool that changes something, and that tool is not bound to a map with a published version (or its map is archived or deleted).",
+    "likely_cause": "The tool's how-to-use map was never written, never published, or was archived or deleted.",
+    "owner": "product_manager",
+    "severity": "warn",
+    "fix_hint": "Open Health > Tool maps: the reason says no_map, not_published, archived or deleted. Write or restore the map and press Publish version."
+  },
+  "E-TOOLMAP-002": {
+    "code": "E-TOOLMAP-002",
+    "feature": "TOOLMAP-1",
+    "user_message": "Emgram could not check this AI action's map, so it was stopped to be safe.",
+    "what_happened": "The check for an approved how-to-use map failed while the switch was on enforce, so the write was refused (fail closed).",
+    "likely_cause": "A database or function error inside aim/tool_map_check.",
+    "owner": "engineer",
+    "severity": "error",
+    "fix_hint": "Run aim/tool_map_check for the tool named in the event. Switching outside_toolmap / inapp_toolmap back to report stops the refusals while it is fixed."
   }
 }
