@@ -1,6 +1,6 @@
 # US-TOOLMAP-1-03 — One "how to use" map per write tool
 
-**Epic:** TOOLMAP-1 · **Size:** L · **Model:** Haiku 5.5 drafts; the founder publishes · **Status:** 📋 Not built
+**Epic:** TOOLMAP-1 · **Size:** L · **Model:** Haiku 5.5 drafts; the founder publishes · **Status:** 🟡 Drafted and bound (2026-11-26); waiting for the founder to publish
 **Depends on:** 01
 
 ## Description

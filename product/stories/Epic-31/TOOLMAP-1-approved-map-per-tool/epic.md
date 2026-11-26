@@ -132,3 +132,26 @@ one more check in front of them, never a replacement.
 - **Not tested live:** the in-app copilot surface (same code path, keyed by context `inapp`), and the Health panel on screen (not in the deployed build yet).
 - **Expected noise:** until story 03's maps are published, every AI write logs a would-refuse event.
 
+### Story 03 — the tool maps (2026-11-26, drafted; waiting for the founder to publish)
+
+- **Architecture 59** "Emgram: how to use the AI tools" (founder's account 2). Nine draft maps, all passing the Publish version checklist (6 of 6, no blockers):
+
+| Map | Covers |
+|---|---|
+| 365 planning tools | the 11 plan_* write tools |
+| 366 map building | create_journey_map, scaffold_map, scaffold_structure, mutate_structure, build_journey_map, clone_scenario |
+| 368 cell content | fill_cells, update_cell, batch_update, set_cell_status, batch_set_status, update_actor_cell_fields |
+| 369 map settings | update_journey_settings, update_stage_contract, update_actor_identity |
+| 370 links and labels | link_map, tag_map, untag_map, label_map |
+| 367 copilot memory and playbook | save_note, record_goal, save_skill, retire_skill, record_skill_used |
+| 371 workflow runs | invoke_map, save_workflow_state, export_workflow_output |
+| 372 research and stronger model | research_topic, request_step_up |
+| 373 publishing and new businesses | publish_map, create_workspace |
+
+- **Shape (founder approved the pilot):** six stages (When to use, Read first, Steps, What is refused, Stop and ask, Done when); rows Guidance, Tools this covers, and The AI (owner of every stage, with a task, a done-when and a 1-2 minute duration, which the checklist requires).
+- **Bound:** 42 of the 43 write tools in `ai_tool_map` (rows 7-48); the list is saved as `tool-map-bindings.json` for story 06. Check: a bound tool now answers not_published.
+- **Not bound:** `record_my_task_event` (decision 4 says it needs no map; the rule has no exemption yet, see "Gaps").
+- **Gaps found (decisions for the founder):** (1) an exemption list in `aim/tool_map_check` for `record_my_task_event`; (2) rule 3 (no AI writes into architecture 59) has no story: add it to story 05 before enforce.
+- **Tool text to fix later:** `link_map`'s own instructions still tell the AI to call publish_map; `build_journey_map` calls an endpoint with an empty path and may build nothing (map 366 tells the AI to check with get_map).
+- **Next:** the founder presses Publish version on each of the nine maps.
+
