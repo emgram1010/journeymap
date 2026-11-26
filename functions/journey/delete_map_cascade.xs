@@ -179,6 +179,12 @@ function "journey/delete_map_cascade" {
       return = {type: "list"}
     } as $tag_links
 
+    // MAPKIND-1: this map's kind row goes with it (one row; deleted by its own id).
+    db.query journey_map_kind {
+      where = $db.journey_map_kind.journey_map_id == $input.journey_map_id
+      return = {type: "list"}
+    } as $kind_rows
+
     // REQ-1 story 05: the needs frozen at this map's published versions go with
     // the map. The version rows themselves STAY (see the warning at the top);
     // only the side rows keyed by them are removed, each by its own id.
@@ -345,6 +351,15 @@ function "journey/delete_map_cascade" {
             db.del journey_map_tag {
               field_name = "id"
               field_value = $tgl.id
+            }
+          }
+        }
+
+        foreach ($kind_rows) {
+          each as $kr {
+            db.del journey_map_kind {
+              field_name = "id"
+              field_value = $kr.id
             }
           }
         }

@@ -49,6 +49,19 @@ function "planner_ops/accept_maps" {
       }
     }
 
+    // MAPKIND-1 story 04: only action maps can go in a plan.
+    conditional {
+      if ($reject_code == "" && $maps_check.ok == false && $maps_check.reason == "knowledge_map") {
+        var.update $reject_code {
+          value = "E-PLAN-017"
+        }
+
+        var.update $reject_msg {
+          value = "'" ~ $maps_check.map_title ~ "' is a knowledge map. Only action maps can be used in a plan. (E-PLAN-017)"
+        }
+      }
+    }
+
     conditional {
       if ($reject_code == "" && $maps_check.ok == false && $maps_check.reason == "not_published") {
         var.update $reject_code {

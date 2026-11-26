@@ -15,6 +15,15 @@
 // Admin-only is deliberately NOT applied: PLN-2's access matrix
 // reserves admin for rates and the model catalogue only. A template
 // is ordinary planning work, like a plan or an agent.
+//
+// 2026-10-18 — the two "not this account's" branches were sharing
+// E-PLAN-004 and E-PLAN-010 with "not published yet" and "not tagged
+// as an agent". Renumbered to E-PLAN-015 and E-PLAN-016; found by the
+// error-code registry guard, which now fails the build on a reused
+// code.
+//
+// MAPKIND-1 story 04 (2026-11-26) — a knowledge map is refused with
+// E-PLAN-017: only action maps can go in a plan.
 query "template" verb=POST {
   api_group = "planner"
   auth = "user"
@@ -146,6 +155,19 @@ query "template" verb=POST {
 
         var.update $reject_msg {
           value = "Enter a start time like 08:00. (E-PLAN-003)"
+        }
+      }
+    }
+
+    // MAPKIND-1 story 04: only action maps can go in a plan.
+    conditional {
+      if ($reject_code == "" && $maps_check.ok == false && $maps_check.reason == "knowledge_map") {
+        var.update $reject_code {
+          value = "E-PLAN-017"
+        }
+
+        var.update $reject_msg {
+          value = "'" ~ $maps_check.map_title ~ "' is a knowledge map. Only action maps can be used in a plan. (E-PLAN-017)"
         }
       }
     }

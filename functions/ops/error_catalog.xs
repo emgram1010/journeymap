@@ -380,6 +380,36 @@ function "ops/error_catalog" {
           severity     : "info"
           fix_hint     : "Create a new order for any additional items — this order's estimate must not drift under live work."
         }
+        |set:"E-MAPKIND-001":{
+          code         : "E-MAPKIND-001"
+          feature      : "MAPKIND-1"
+          user_message : "This map has been published, so its kind is fixed. Clone it to make a map of the other kind."
+          what_happened: "Someone tried to change a map between Action and Knowledge after it had a published version."
+          likely_cause : "The kind is fixed at the first Publish version so every version keeps one meaning (runnable or read-only)."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Clone the map and set the clone's kind before publishing it. The original and its versions stay as they are."
+        }
+        |set:"E-MAPKIND-002":{
+          code         : "E-MAPKIND-002"
+          feature      : "MAPKIND-1"
+          user_message : "Only a person can change the kind of a published map."
+          what_happened: "An AI tried to change the kind of a map that already has a published version."
+          likely_cause : "The AI was asked to re-classify a signed-off map."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Ask the map's owner. A person can clone the map and set the clone's kind."
+        }
+        |set:"E-PLAN-017":{
+          code         : "E-PLAN-017"
+          feature      : "MAPKIND-1"
+          user_message : "This is a knowledge map. Only action maps can be used in a plan."
+          what_happened: "A knowledge map (something to read and sign off) was added to a plan or a template."
+          likely_cause : "The map was marked Knowledge, or the wrong map was picked."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Pick an action map. If this map really is work to schedule, clone it, set the clone to Action and publish it."
+        }
         |set:"E-RATE-001":{
           code         : "E-RATE-001"
           feature      : "RATE-1"

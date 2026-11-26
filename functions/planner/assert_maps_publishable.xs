@@ -16,6 +16,14 @@
 //
 // Two passes (CLAUDE.md): pass 1 records each lookup as a field, pass
 // 2 branches on the loop item.
+//
+// MAPKIND-1 story 04 — a THIRD condition: the map must be an ACTION map.
+// A knowledge map (an idea, a playbook, a how-to) is read and signed off,
+// never planned, so it is refused with reason knowledge_map, checked after
+// "not this account's" and before "not published". The kind comes from
+// map/kind_of (the one rule); no row = action, so every map made before
+// MAPKIND-1 is unchanged. If the lookup fails, this whole function fails
+// and the caller refuses: a map is never let in on an error.
 function "planner/assert_maps_publishable" {
   input {
     int account_id filters=min:1
@@ -91,6 +99,10 @@ function "planner/assert_maps_publishable" {
           }
         }
 
+        function.run "map/kind_of" {
+          input = {map_ids: $requested}
+        } as $kind_answer
+
         var $checks {
           value = []
         }
@@ -106,6 +118,7 @@ function "planner/assert_maps_publishable" {
                 map_id     : $mid
                 title      : ($owned|get:$key:null)
                 has_version: ($published|get:$key:null)
+                kind       : ($kind_answer.kinds|get:$key:null)
               }
             }
           }
@@ -130,7 +143,27 @@ function "planner/assert_maps_publishable" {
             }
 
             conditional {
-              if ($c.title != null && $c.has_version == null && $ok == true) {
+              if ($c.title != null && $c.kind == "knowledge" && $ok == true) {
+                var.update $ok {
+                  value = false
+                }
+
+                var.update $bad_reason {
+                  value = "knowledge_map"
+                }
+
+                var.update $bad_map_id {
+                  value = $c.map_id
+                }
+
+                var.update $bad_map_title {
+                  value = $c.title
+                }
+              }
+            }
+
+            conditional {
+              if ($c.title != null && $c.kind != "knowledge" && $c.has_version == null && $ok == true) {
                 var.update $ok {
                   value = false
                 }
