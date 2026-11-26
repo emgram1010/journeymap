@@ -36,6 +36,7 @@ Scenario: an outside assistant sees the tools
 
 ## Counter-measures
 
+- The strong copilot is generated: edit only `ai/agent/emgram_copilot.xs`, run `scripts/gen_strong_copilot.py`, push both; a test checks the twin is current.
 - Source tests UT-AIREQ-01 and UT-AIREQ-02 (epic §8). Run with `npm test`.
 - Push order: tools first, then the MCP server, the copilots and the policy, each with a drift check against git. **Ask before each push.**
 - Live door probe with a real outside-assistant login; never print a token.

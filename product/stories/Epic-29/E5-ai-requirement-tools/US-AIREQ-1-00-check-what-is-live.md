@@ -1,6 +1,6 @@
 # US-AIREQ-1-00 — Check what is live (read-only)
 
-**Epic:** AIREQ-1 · **Size:** S · **Model:** Sonnet 5.5 · **Status:** 📋 Not built
+**Epic:** AIREQ-1 · **Size:** S · **Model:** Sonnet 5.5 · **Status:** ✅ Done (2026-11-26)
 
 ## Description
 
