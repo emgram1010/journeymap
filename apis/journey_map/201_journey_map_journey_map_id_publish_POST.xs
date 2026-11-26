@@ -176,6 +176,59 @@ query "journey_map/{journey_map_id}/publish" verb=POST {
           error = $inactive_item_error
         }
 
+        // BRIEF-1 (US-BRIEF-1-03, D-5) — brief text over the length limit
+        // is refused, never trimmed: trimming would hide instructions. The
+        // snapshot builder names the stage, row and field; the map itself is
+        // untouched, so nothing the architect typed is lost.
+        var $brief_issue_list {
+          value = $snapshot_result.brief_issues ?? []
+        }
+
+        var $brief_issue_count {
+          value = $brief_issue_list|count
+        }
+
+        var $brief_issue_message {
+          value = ""
+        }
+
+        foreach ($brief_issue_list) {
+          each as $brief_issue {
+            var.update $brief_issue_message {
+              value = $brief_issue.message
+            }
+          }
+        }
+
+        conditional {
+          if ($brief_issue_count > 0) {
+            function.run "ops/log_event" {
+              input = {
+                feature    : "BRIEF-1"
+                step       : "publish_blocked_brief_too_long"
+                outcome    : "rejected"
+                severity   : "info"
+                error_code : "E-BRIEF-001"
+                message    : $brief_issue_message
+                user_id    : $auth.id
+                account_id : $journey_map.account_id
+                entity_type: "journey_map"
+                entity_id  : $input.journey_map_id
+                metadata   : {issues: $brief_issue_list}
+              }
+            } as $_brief_logged
+          }
+        }
+
+        var $brief_issue_error {
+          value = $brief_issue_message ~ " (E-BRIEF-001)"
+        }
+
+        precondition ($brief_issue_count == 0) {
+          error_type = "inputerror"
+          error = $brief_issue_error
+        }
+
         conditional {
           if ($gate_result.ready != true) {
             function.run "ops/log_event" {
@@ -661,9 +714,9 @@ query "journey_map/{journey_map_id}/publish" verb=POST {
         }
       }
     
+      // Non-fatal — publish succeeds even if summary generation fails.
+      // ai_summary remains null; will be generated on next publish.
       catch {
-        // Non-fatal — publish succeeds even if summary generation fails.
-        // ai_summary remains null; will be generated on next publish.
       }
     }
   
@@ -771,19 +824,18 @@ query "journey_map/{journey_map_id}/publish" verb=POST {
     } as $_publish_logged
   }
 
+  // PUB-1: map_version and gate are null when the publish_gate flag is off.
+  // RATE-1: rates_written = stage_rate rows written with this version.
+  // REQ-1 story 05: needs_frozen = needs frozen with this version.
+  // (No comments inside the object: Xano refused the push with them, 2026-11-26.)
   response = {
-    journey_map : $updated_map
-    snapshot    : $snapshot
-    version     : $new_version
-    push_results: $push_results
-    // PUB-1 additions. Both are null when the publish_gate flag is off, so
-    // existing callers see the same four fields they always did.
-    map_version : $map_version
-    gate        : $gate
-    // RATE-1 — stage_rate rows written with this version (0 when the gate
-    // flag is off or the map has no Items row).
+    journey_map  : $updated_map
+    snapshot     : $snapshot
+    version      : $new_version
+    push_results : $push_results
+    map_version  : $map_version
+    gate         : $gate
     rates_written: $rates_written
-    // REQ-1 story 05 - needs frozen with this version.
     needs_frozen : $needs_frozen
   }
 }

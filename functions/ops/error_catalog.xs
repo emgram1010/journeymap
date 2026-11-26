@@ -380,6 +380,16 @@ function "ops/error_catalog" {
           severity     : "info"
           fix_hint     : "Create a new order for any additional items — this order's estimate must not drift under live work."
         }
+        |set:"E-BRIEF-001":{
+          code         : "E-BRIEF-001"
+          feature      : "BRIEF-1"
+          user_message : "Some text on this map is too long to publish. Shorten it, then publish again."
+          what_happened: "Publish version was refused because one piece of the task brief (a stage goal, Description text, a cell's text or one of its fields) is over 2000 characters."
+          likely_cause : "A long note or pasted document was put in a field that travels to the Planner and Execution."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "The message names the stage, row and field. Shorten that text (or move the long part to a linked document), then publish again. Nothing typed was lost."
+        }
         |set:"E-MAPKIND-001":{
           code         : "E-MAPKIND-001"
           feature      : "MAPKIND-1"

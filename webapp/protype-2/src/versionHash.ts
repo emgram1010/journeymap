@@ -64,6 +64,31 @@ export interface SnapshotRate {
   source: 'seed' | 'measured';
 }
 
+/** BRIEF-1 — who sees one brief field. Frozen with the version, so a later list change never alters it. */
+export type SnapshotBriefAudience = 'plan' | 'execution' | 'both';
+
+/** BRIEF-1 — one stage's brief: its goal and the Description row's text. Empty string when hidden or blank. */
+export interface SnapshotStageBrief {
+  stage_key: string;
+  goal: string;
+  description: string;
+}
+
+/** BRIEF-1 — one travelling field of a cell, in key order. Text values only. */
+export interface SnapshotBriefField {
+  key: string;
+  audience: SnapshotBriefAudience;
+  value: string;
+}
+
+/** BRIEF-1 — one cell's brief: its free text and its travelling fields. Task and done-when stay on `cells`. */
+export interface SnapshotCellBrief {
+  stage_key: string;
+  lens_key: string;
+  note: string;
+  fields: SnapshotBriefField[];
+}
+
 export interface MapSnapshot {
   schema_version: number;
   title: string;
@@ -75,6 +100,10 @@ export interface MapSnapshot {
   scaling?: SnapshotScaling[];
   /** Schema v2 only. Absent on every v1 snapshot. */
   rates?: SnapshotRate[];
+  /** BRIEF-1. Any schema version. Absent when the map has no brief content; never an empty array. */
+  stage_briefs?: SnapshotStageBrief[];
+  /** BRIEF-1. Any schema version. Absent when the map has no brief content; never an empty array. */
+  cell_briefs?: SnapshotCellBrief[];
 }
 
 /**
@@ -146,6 +175,20 @@ export function canonicalizeSnapshot(snapshot: MapSnapshot): string {
     }
     for (const r of snapshot.rates ?? []) {
       out += `rate|${escapeField(r.stage_key)}|${escapeField(r.quantity_key)}|${escapeField(r.method_key)}|${formatRateMinutes(r.minutes_per_unit)}|${escapeField(r.source)}\n`;
+    }
+  }
+
+  // BRIEF-1 — the task brief. Gated on PRESENCE, not on schema_version:
+  // every reader treats `schema_version >= 2` as "has an Items row", so the
+  // brief must not bump it (Epic-28 S-9). An old snapshot has no brief
+  // arrays, so it re-serialises to exactly the bytes it was hashed with.
+  for (const b of snapshot.stage_briefs ?? []) {
+    out += `sbrief|${escapeField(b.stage_key)}|${escapeField(b.goal)}|${escapeField(b.description)}\n`;
+  }
+  for (const c of snapshot.cell_briefs ?? []) {
+    out += `cbrief|${escapeField(c.stage_key)}|${escapeField(c.lens_key)}|${escapeField(c.note)}\n`;
+    for (const f of c.fields ?? []) {
+      out += `bfield|${escapeField(c.stage_key)}|${escapeField(c.lens_key)}|${escapeField(f.key)}|${escapeField(f.audience)}|${escapeField(f.value)}\n`;
     }
   }
 

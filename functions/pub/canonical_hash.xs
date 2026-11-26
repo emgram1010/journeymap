@@ -243,6 +243,85 @@ function "pub/canonical_hash" {
       }
     }
 
+    // ── BRIEF-1 (US-BRIEF-1-03) — the task brief ───────────────────────
+    // Gated on PRESENCE, not on schema_version: every reader treats
+    // schema_version >= 2 as "has an Items row", so the brief must not bump
+    // it (Epic-28 S-9). An old snapshot has no brief arrays, so the loops
+    // below run zero times and it re-serialises to exactly its old bytes.
+    // No conditional is needed. Every key is read through `??` so a
+    // hand-built or partial row renders "" instead of throwing.
+    var $stage_briefs {
+      value = $input.snapshot.stage_briefs ?? []
+    }
+
+    foreach ($stage_briefs) {
+      each as $sb {
+        var $sb_stage {
+          value = ($sb.stage_key ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $sb_goal {
+          value = ($sb.goal ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $sb_description {
+          value = ($sb.description ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var.update $out {
+          value = $out ~ "sbrief|" ~ $sb_stage ~ "|" ~ $sb_goal ~ "|" ~ $sb_description ~ "\n"
+        }
+      }
+    }
+
+    var $cell_briefs {
+      value = $input.snapshot.cell_briefs ?? []
+    }
+
+    foreach ($cell_briefs) {
+      each as $cb {
+        var $cb_stage {
+          value = ($cb.stage_key ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $cb_lens {
+          value = ($cb.lens_key ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $cb_note {
+          value = ($cb.note ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var.update $out {
+          value = $out ~ "cbrief|" ~ $cb_stage ~ "|" ~ $cb_lens ~ "|" ~ $cb_note ~ "\n"
+        }
+
+        var $cb_fields {
+          value = $cb.fields ?? []
+        }
+
+        foreach ($cb_fields) {
+          each as $bf {
+            var $bf_key {
+              value = ($bf.key ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+            }
+
+            var $bf_audience {
+              value = ($bf.audience ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+            }
+
+            var $bf_value {
+              value = ($bf.value ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+            }
+
+            var.update $out {
+              value = $out ~ "bfield|" ~ $cb_stage ~ "|" ~ $cb_lens ~ "|" ~ $bf_key ~ "|" ~ $bf_audience ~ "|" ~ $bf_value ~ "\n"
+            }
+          }
+        }
+      }
+    }
+
     var $hash {
       value = $out|sha256
     }
