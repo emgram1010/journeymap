@@ -27,6 +27,12 @@ Scenario: both sides hash the same
   Then pub/canonical_hash and versionHash.ts give the same hash for the knowledge golden fixture
 ```
 
+## What BRIEF-1 already covers (checked 2026-11-26)
+
+- BRIEF-1 story 03 (built locally, **not pushed, hash not yet reproduced by Xano**) adds `stage_briefs` (each stage's goal and Description text) and `cell_briefs` (work cells only) to the snapshot, presence-gated, with no schema bump (Epic-28 S-9).
+- **Still missing for a knowledge map:** text on any other row (for example a "Done when" row with no actor type), and any text the author unchecked for display. A sign-off must freeze what was signed, so this story adds one more presence-gated array, `knowledge_cells` (every non-empty cell's text, by stage key and row key), for knowledge maps only, ignoring display hides.
+- **Build on top of BRIEF-1's pushed copy**, not beside it: both change the same three files and the same hash.
+
 ## Counter-measures
 
 - New snapshot schema version for knowledge only; action stays on its current version.
