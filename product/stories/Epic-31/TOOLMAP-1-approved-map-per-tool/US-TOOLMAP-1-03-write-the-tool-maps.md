@@ -15,7 +15,7 @@ Write one map per write tool in the platform architecture, from what the tool do
 
 ```gherkin
 Scenario: every write tool has a map
-  Then each of the 40 write tools is bound to one map in ai_tool_map
+  Then each of the 43 write tools is bound to one map in ai_tool_map
 
 Scenario: what a map says
   Then each map has: when to use it, read first, the steps in order, refusals, stop-and-ask points, and done-when

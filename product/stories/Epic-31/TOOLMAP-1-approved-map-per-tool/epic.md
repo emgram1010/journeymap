@@ -36,7 +36,7 @@ person published.
 |---|---|
 | `journey/tool_gate` | Every AI tool calls it first, passing `tool` (its name) and `kind` (read / write). The natural place for the check. |
 | `usr/tool_gate_mode` | Four switches (outside/in-app × read/write), each "report" or "enforce". All "enforce" today. |
-| Tools | 72 tool files; 40 declare `kind: "write"`. The MCP server lists 42 tools; the copilot 50. |
+| Tools | 72 tools; 43 can write (story 00). The MCP server lists 41 tools; the copilot 50. |
 | Permission classes | `functions/aim/policy.xs`: read, draft_map, draft_plan, own_work, ceiling. |
 | Playbook | Each account has a "Copilot's own: playbook" architecture (`copilot_home`) whose maps hold the copilot's working methods. Proves "maps as AI instructions" already works. |
 | Published versions | `journey_map_version`; a map is "published" when it has at least one version. Soft delete lives in `journey_map_deleted`. |
@@ -96,13 +96,21 @@ one more check in front of them, never a replacement.
 | UT-TOOLMAP-03 | No tool can write into the tool-maps architecture (ceiling). |
 | Live | For one tool: no map → would-refuse logged (report) / refused E-TOOLMAP-001 (enforce); map drafted but unpublished → refused; published → allowed; archived or deleted → refused; a read tool → never checked. Outside assistant and in-app copilot each. Mode off → identical to today. |
 
-## 9. Decisions for the founder (my pick first)
+## 9. Decisions (founder accepted all four picks, 2026-11-26)
 
-1. **Where the maps live.** *Pick: one platform set, owned by Emgram, used by every account.* One approval covers everyone and onboarding needs nothing. Alternative: each account approves its own set (more control per business, but ~40 maps to publish before any AI can write).
-2. **What "approved" means.** *Pick: the map has a published version and is not archived or deleted.* Uses what exists. Alternative: a separate "approved for AI" sign-off on each version.
-3. **Rollout.** *Pick: report for 7 days, then enforce in-app first, then outside assistants.* Alternative: enforce at once (faster, but any missing map stops the AI the same minute).
-4. **`record_my_task_event`** (an AI recording its own work on a live job). *Pick: covered by the job's own published map version*, so it needs no separate tool map. Alternative: give it a tool map like the rest.
+1. **Where the maps live.** ✅ *Decided: one platform set, owned by Emgram, used by every account.* One approval covers everyone and onboarding needs nothing. Alternative: each account approves its own set (more control per business, but ~40 maps to publish before any AI can write).
+2. **What "approved" means.** ✅ *Decided: the map has a published version and is not archived or deleted.* Uses what exists. Alternative: a separate "approved for AI" sign-off on each version.
+3. **Rollout.** ✅ *Decided: report for 7 days, then enforce in-app first, then outside assistants.* Alternative: enforce at once (faster, but any missing map stops the AI the same minute).
+4. **`record_my_task_event`** (an AI recording its own work on a live job). ✅ *Decided: covered by the job's own published map version*, so it needs no separate tool map. Alternative: give it a tool map like the rest.
 
 ## 10. Test Results
 
-Not built yet.
+### Story 00 — what is live (2026-11-26, read-only, nothing changed)
+
+- **Tools:** 72 live, 72 in the repo, same names, no duplicates.
+- **What really writes (read from each tool's gate call, not a text search):** 42 tools pass `kind: "write"`, 28 pass `"read"`. `plan_repeat` decides at run time (`$gate_kind`: read for a preview, write to create), so it counts as a write tool: **43 tool maps**, not 40. `search_xano_docs` never calls the gate (it only reads Xano's docs).
+- **The epic's first count was wrong:** a plain text search missed tools whose gate call is written over several lines (`batch_update`, `fill_cells`, `clone_scenario`). Story 06's build guard must read the gate call itself and treat a variable kind as write.
+- **Gate (`journey/tool_gate`, id 311) and switch (`usr/tool_gate_mode`, id 310):** identical in logic to the repo. All four switches are "enforce". `$kind` is final at repo line 43; the answer is at lines 748–760. A read goes through every check too (no early skip), so the new check must be added only on the write path.
+- **Published, archived, deleted:** Publish version sets the map's status to "active" and writes a `journey_map_version`; an archived map cannot be published; soft-deleted maps are read through `journey/deleted_map_ids` (reuse it, do not re-query the table).
+- **Platform architecture:** none exists yet. Story 03 creates "Emgram: how to use the AI tools" in the founder's account (2).
+- **Changed meanwhile by another session:** `publish_map` was taken off the live MCP server (41 tools listed). It remains a write tool file, refused for AI as a ceiling tool.

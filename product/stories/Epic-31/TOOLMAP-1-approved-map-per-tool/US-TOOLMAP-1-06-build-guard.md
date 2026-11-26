@@ -26,4 +26,5 @@ Scenario: a read tool
 
 ## Counter-measures
 
+- Read the kind from each tool's `journey/tool_gate` call (it may span several lines); a kind held in a variable counts as write (as in `plan_repeat`).
 - A checked-in list (tool name to map title) is what the test reads; story 01 seeds it from the live binding.
