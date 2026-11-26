@@ -104,6 +104,20 @@ export interface MapSnapshot {
   stage_briefs?: SnapshotStageBrief[];
   /** BRIEF-1. Any schema version. Absent when the map has no brief content; never an empty array. */
   cell_briefs?: SnapshotCellBrief[];
+  /** MAPKIND-1. Knowledge maps only: every written word that was signed off. Absent otherwise. */
+  knowledge_text?: SnapshotKnowledgeText[];
+}
+
+/**
+ * MAPKIND-1 (US-MAPKIND-1-03) — one piece of a knowledge map's text, frozen
+ * at Publish version. A stage goal uses lens_key "_goal" (no real row key
+ * starts with "_"). Ignores the brief's display checkboxes: a sign-off
+ * freezes what was signed, not what a screen chooses to show.
+ */
+export interface SnapshotKnowledgeText {
+  stage_key: string;
+  lens_key: string;
+  text: string;
 }
 
 /**
@@ -190,6 +204,12 @@ export function canonicalizeSnapshot(snapshot: MapSnapshot): string {
     for (const f of c.fields ?? []) {
       out += `bfield|${escapeField(c.stage_key)}|${escapeField(c.lens_key)}|${escapeField(f.key)}|${escapeField(f.audience)}|${escapeField(f.value)}\n`;
     }
+  }
+
+  // MAPKIND-1 — a knowledge map's full text. Presence-gated like the brief,
+  // so every action version re-serialises to exactly its old bytes.
+  for (const k of snapshot.knowledge_text ?? []) {
+    out += `ktext|${escapeField(k.stage_key)}|${escapeField(k.lens_key)}|${escapeField(k.text)}\n`;
   }
 
   return out;

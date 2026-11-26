@@ -867,6 +867,85 @@ function "pub/build_map_snapshot" {
       }
     }
 
+    // ── MAPKIND-1 (US-MAPKIND-1-03) — a knowledge map's full text ───────
+    // A published knowledge map is a person's sign-off, so its version holds
+    // every word that was signed: each stage goal (lens_key "_goal"), then
+    // each row's text, in map order. The brief's display checkboxes are NOT
+    // applied: they decide what a screen shows, not what was approved.
+    // Action maps skip this and keep exactly their old snapshot and hash.
+    // The kind comes from map/kind_of (the one rule; no row = action).
+    function.run "map/kind_of" {
+      input = {map_ids: [$input.journey_map_id]}
+    } as $snap_kind
+
+    var $snap_kind_key {
+      value = $input.journey_map_id|to_text
+    }
+
+    var $is_knowledge {
+      value = ((($snap_kind.kinds|get:$snap_kind_key:null) ?? "action") == "knowledge")
+    }
+
+    var $knowledge_text {
+      value = []
+    }
+
+    conditional {
+      if ($is_knowledge == true) {
+        foreach ($stages) {
+          each as $kt_stage {
+            var $kt_goal_slot {
+              value = "k:" ~ $kt_stage.key
+            }
+
+            var $kt_goal {
+              value = ($goal_by_stage|get:$kt_goal_slot:null) ?? ""
+            }
+
+            conditional {
+              if ($kt_goal != "") {
+                array.push $knowledge_text {
+                  value = {
+                    stage_key: $kt_stage.key
+                    lens_key : "_goal"
+                    text     : $kt_goal
+                  }
+                }
+              }
+            }
+
+            foreach ($lenses) {
+              each as $kt_lens {
+                var $kt_slot {
+                  value = "k:" ~ $kt_stage.key ~ "::" ~ $kt_lens.key
+                }
+
+                var $kt_source {
+                  value = ($brief_source_by_slot|get:$kt_slot:null) ?? {}
+                }
+
+                var $kt_text {
+                  value = (($kt_source|get:"content":"") ?? "")|to_text|trim
+                }
+
+                conditional {
+                  if ($kt_text != "") {
+                    array.push $knowledge_text {
+                      value = {
+                        stage_key: $kt_stage.key
+                        lens_key : $kt_lens.key
+                        text     : $kt_text
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
     // ── RATE-1 (US-RATE-1-02) — Items row: scaling + rates, schema v2 ──
     // D-1, DECIDED AGAINST THE DRAFT DEFAULT: schema_version becomes 2 only
     // when the map HAS an Items row. Bumping every snapshot would make
@@ -1053,6 +1132,19 @@ function "pub/build_map_snapshot" {
       if ($cell_brief_count > 0) {
         var.update $snapshot {
           value = $snapshot|set:"cell_briefs":$cell_briefs
+        }
+      }
+    }
+
+    // MAPKIND-1 — present only for a knowledge map with text.
+    var $knowledge_text_count {
+      value = $knowledge_text|count
+    }
+
+    conditional {
+      if ($knowledge_text_count > 0) {
+        var.update $snapshot {
+          value = $snapshot|set:"knowledge_text":$knowledge_text
         }
       }
     }

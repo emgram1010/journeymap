@@ -1,0 +1,28 @@
+{
+  "_comment": "MAPKIND-1 (US-MAPKIND-1-03) — golden for a KNOWLEDGE map's version: every written word is frozen in knowledge_text (stage goals as lens_key \"_goal\", then each row's text in row order), ignoring the brief's display checkboxes. Pinned on BOTH sides: src/mapkind/knowledgeText.test.ts and functions/pub/canonical_hash.xs (verified live with runWorkspaceFunction). Changing any byte here invalidates the stored content_hash of every knowledge version.",
+  "snapshot": {
+    "schema_version": 1,
+    "title": "How to use: planning tools",
+    "stages": [
+      {"key": "s1", "label": "When to call", "owner_lens_key": null},
+      {"key": "s2", "label": "What to check", "owner_lens_key": null}
+    ],
+    "lenses": [
+      {"key": "description", "label": "What happens", "actor_type": "", "does_planned_work": false},
+      {"key": "lens-3", "label": "Done when", "actor_type": "", "does_planned_work": false}
+    ],
+    "cells": [],
+    "links": [],
+    "stage_briefs": [
+      {"stage_key": "s1", "goal": "", "description": "Call before you create a plan."}
+    ],
+    "knowledge_text": [
+      {"stage_key": "s1", "lens_key": "description", "text": "Call before you create a plan."},
+      {"stage_key": "s1", "lens_key": "lens-3", "text": "A plan exists | and is named"},
+      {"stage_key": "s2", "lens_key": "_goal", "text": "The plan is not archived"},
+      {"stage_key": "s2", "lens_key": "description", "text": "Check the plan — first line\nsecond line"}
+    ]
+  },
+  "expected_canonical": "v1\ntitle|How to use: planning tools\nstage|s1|When to call|\nstage|s2|What to check|\nlens|description|What happens||0\nlens|lens-3|Done when||0\nsbrief|s1||Call before you create a plan.\nktext|s1|description|Call before you create a plan.\nktext|s1|lens-3|A plan exists \\p and is named\nktext|s2|_goal|The plan is not archived\nktext|s2|description|Check the plan — first line\\nsecond line\n",
+  "expected_hash": "b15b16c5496ac86158ffeabe8e7278bf04d32d259eea174329dc3cdc817e15c4"
+}

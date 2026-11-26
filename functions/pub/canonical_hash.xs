@@ -322,6 +322,34 @@ function "pub/canonical_hash" {
       }
     }
 
+    // ── MAPKIND-1 (US-MAPKIND-1-03) — a knowledge map's full text ───────
+    // Presence-gated like the brief: only a knowledge map's snapshot has
+    // knowledge_text, so every action version re-serialises unchanged.
+    // Twin: versionHash.ts, golden version-hash-golden-knowledge.json.
+    var $knowledge_text {
+      value = $input.snapshot.knowledge_text ?? []
+    }
+
+    foreach ($knowledge_text) {
+      each as $kt {
+        var $kt_stage {
+          value = ($kt.stage_key ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $kt_lens {
+          value = ($kt.lens_key ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $kt_text {
+          value = ($kt.text ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var.update $out {
+          value = $out ~ "ktext|" ~ $kt_stage ~ "|" ~ $kt_lens ~ "|" ~ $kt_text ~ "\n"
+        }
+      }
+    }
+
     var $hash {
       value = $out|sha256
     }

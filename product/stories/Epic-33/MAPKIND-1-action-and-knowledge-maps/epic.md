@@ -131,6 +131,13 @@ either: it is any map with submaps, which `parent_map_id` already records.
 - **`planner/assert_maps_publishable` (live id 125) and `planner_ops/accept_maps` (347):** same logic as the repo.
 - **Not yet checked:** live 550 / 552 / `journey/delete_map_cascade` against the repo (do just before pushing), and BRIEF-1's state on 201 / snapshot / hash (needed for stories 02 and 03).
 
+### Story 03 — written and tested locally (2026-11-26, Opus 5.5). NOT pushed.
+
+- **Built on top of BRIEF-1 story 03 (pushed the same day, 80e5bfb).** For a knowledge map only, `pub/build_map_snapshot` adds `knowledge_text`: each stage goal (`lens_key` "_goal"), then every row's text, in map order, **ignoring the brief's display checkboxes** (a sign-off freezes what was signed). Present only when non-empty, no schema bump, so every action snapshot and hash is unchanged. `pub/canonical_hash` and `versionHash.ts` add one `ktext|stage|row|text` line per entry, after the brief lines.
+- **Tests first:** `src/mapkind/knowledgeText.test.ts`, 6 tests; new golden `version-hash-golden-knowledge.json`, hash **`b15b16c5…15c4`** (the hand-written canonical string matched the TypeScript on the first run). `npm test` **1242 of 1242**. `tsc`: two errors, both in DASH-1's unfinished `src/dashboard/dashboardView.test.ts` (another session's work), none in this story.
+- **Push refused by the session's safety check** (asked to build, not to push). Nothing live changed: a run of the live `pub/canonical_hash` still gives no `ktext` lines, and `ops/audit_rates` is unchanged (38 versions, the same 3 old map-200 mismatches).
+- **When allowed:** push 91 (hash), prove `b15b16c5…15c4` in Xano, re-run the audit, then push 92 (snapshot) and check a throwaway knowledge map's snapshot holds every row's text.
+
 ### Story 02 — pushed live and smoke-tested (2026-11-26, founder's yes)
 
 - **Pushed:** `pub/evaluate_gate` (94), `pub/check_map_ready` (402, now also answers `kind`), endpoint 520 (also answers `kind`), endpoint 201 (live copy + the gate's `journey_map_id` only; BRIEF-1's block NOT pushed). The first 201 push was refused with a parse error and changed nothing; the second, matching the live layout, went through.
