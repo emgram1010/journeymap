@@ -1,6 +1,6 @@
 # US-AIREQ-1-01 — One rule, one function: move the shared logic out of the endpoints
 
-**Epic:** AIREQ-1 · **Size:** M · **Model:** Sonnet 5.5 · **Status:** 📋 Not built
+**Epic:** AIREQ-1 · **Size:** M · **Model:** Sonnet 5.5 · **Status:** ✅ Built and live (2026-11-26)
 **Depends on:** 00
 
 ## Description

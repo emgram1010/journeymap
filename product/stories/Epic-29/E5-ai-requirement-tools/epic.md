@@ -136,3 +136,13 @@ Written before the code (CLAUDE.md protocol). Unit/source tests in `webapp/proty
 - UT-AIREQ-05 added and green. `UT-REPEAT2-07` used to assert "the AI tool cannot skip anything": changed to assert the tool now passes the choice on.
 - `npm test`: 1169 pass, 2 fail (UT-REQ-S1, UT-REQ-05-S2: story 01's in-progress `functions/req` / `apis/catalog` files, not this story). `tsc` clean.
 - Not yet done: live drift-check, push of tool 202 + MCP server + both agents, smoke test on test account 13 (needs the founder's OK).
+
+### Story 01 — one rule, one function (2026-11-26, Sonnet 5.5)
+
+- **Built and pushed (with the founder's yes):** functions `req/add_requirement` (549), `req/list_requirements` (550), `req/apply_row_need` (551); endpoints 691 (add), 690 (list) and 707 (row apply) now only prove the caller and call them. Live endpoints were drift-checked against git first (no logic drift).
+- **Tests first:** `requirementOneRule.test.ts` (7 source tests). Two older source tests (UT-REQ-S1, UT-REQ-05-S2) were updated because the rule moved from the endpoint file into the function file. `npm test` 1171 of 1171, `tsc` clean.
+- **Live (real HTTP, test account 13, `tests/aireq1_story01_probe.py`): 19 of 19 once its own mistakes were fixed.** Add: created, same name other case and spaces "exists", near name "similar" with nothing created, confirm creates, blank E-REQ-001, 61 characters E-REQ-008, HTML name E-REQ-002, HTML description E-REQ-009, a member refused (E-USR-001). List: counts and limit, archived left out and shown with include_archived. Row: all steps get the need, again changes nothing, switch to soft changes all, a row not planned work E-REQ-031, a row not on the map "not found". An archived requirement on a row answers 200 with every step in `refused` (E-REQ-030): this is the old behaviour, unchanged.
+- **First run had 4 failures that were mistakes in my probe** (a near-match name that did not overlap, wrong archive field, a wrong expectation), not in the code.
+- **Not re-run:** the older `req1_probe_a/b/c` (they need foreign-account fixtures that were deleted). The new probe covers every path story 01 touched.
+- **Found:** the map `DELETE` endpoint hides a map rather than removing it, so a probe's clone keeps its needs until removed by hand (cleaned up). Two soft-deleted test clones remain in the test account.
+

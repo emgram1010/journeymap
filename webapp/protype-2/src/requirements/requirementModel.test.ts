@@ -132,11 +132,14 @@ test('UT-REQ-S1: the name rule is ONE function and the unique index is what sett
   assert.match(norm, /function "req\/normalize_name"/);
   assert.ok(!/filters=.*lower/.test(read('static/tables/183_requirement.xs')), 'no column filter: the key is stored');
   const create = findApi('apis/catalog', 'POST', 'requirement');
-  assert.match(create, /function\.run "req\/validate_name"/, 'the endpoint uses the shared rule');
+  // AIREQ-1 story 01: the rule moved from the endpoint into req/add_requirement (the endpoint and the AI tool both call it).
+  assert.match(create, /function\.run "req\/add_requirement"/, 'the endpoint uses the shared add function');
+  const add = read('functions/req/add_requirement.xs');
+  assert.match(add, /function\.run "req\/validate_name"/, 'which uses the shared name rule');
   assert.match(read('functions/req/validate_name.xs'), /function\.run "req\/normalize_name"/, 'which uses the one name function');
-  assert.match(create, /try_catch/, 'the loser of a parallel add reads the winner');
-  assert.match(create, /E-REQ-005/, 'the 200 limit');
-  assert.match(create, /confirm_similar/, 'near matches are shown before saving, and nothing is created without a yes');
+  assert.match(add, /try_catch/, 'the loser of a parallel add reads the winner');
+  assert.match(add, /E-REQ-005/, 'the 200 limit');
+  assert.match(add, /confirm_similar/, 'near matches are shown before saving, and nothing is created without a yes');
 });
 
 test('UT-REQ-S2: only an admin changes the list; delete is blocked while anything uses it', () => {
@@ -209,7 +212,7 @@ test('UT-REQ-05-S1: freezing happens inside the publish transaction by plain wri
 });
 
 test('UT-REQ-05-S2: ONLY req/step_needs (and the version plumbing) reads the frozen needs', () => {
-  const allowed = new Set(['functions/req/step_needs.xs', 'functions/req/freeze_needs.xs', 'functions/req/verify_needs.xs', 'functions/req/audit_needs.xs', 'functions/req/usage.xs', 'apis/catalog/req_requirement_GET.xs' /* only counts how many versions froze each requirement */]);
+  const allowed = new Set(['functions/req/step_needs.xs', 'functions/req/freeze_needs.xs', 'functions/req/verify_needs.xs', 'functions/req/audit_needs.xs', 'functions/req/usage.xs', 'functions/req/list_requirements.xs' /* only counts how many versions froze each requirement */]);
   const bad: string[] = [];
   const walk = (dir: string) => {
     for (const e of readdirSync(repo(dir), {withFileTypes: true})) {
