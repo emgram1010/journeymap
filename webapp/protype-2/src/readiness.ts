@@ -13,7 +13,9 @@ export type ReadinessReason =
   | 'OWNER_NOT_WORK_ROLE'
   | 'NO_TASK'
   | 'NO_DURATION'
-  | 'PARTIAL_WORK_CELL';
+  | 'PARTIAL_WORK_CELL'
+  // MAPKIND-1 story 02 — knowledge maps only.
+  | 'STAGE_HAS_NO_TEXT';
 
 export interface ReadinessLensInput {
   key: string;
@@ -143,6 +145,43 @@ export function computeMapReadiness(
   const total = perStage.length;
   const ready = mapReasons.length === 0 && total > 0 && readyCount === total;
 
+  return {ready, readyCount, total, perStage, mapReasons};
+}
+
+// ── MAPKIND-1 story 02 — the check for a KNOWLEDGE map ───────────────────
+//
+// A knowledge map (an idea, a playbook, a how-to) is read and signed off,
+// never planned, so none of the work rules apply: no owner, task, duration
+// or partial cell. What it still needs: a name, at least one stage, every
+// stage named, and something written on every stage (its goal or any cell).
+// Same codes as the server gate's knowledge branch (pub/evaluate_gate);
+// golden cases in src/fixtures/knowledge-readiness-golden.json.
+
+export interface KnowledgeStageInput {
+  key: string;
+  label?: string | null;
+  /** The stage's goal plus every cell's text on that stage. */
+  texts: readonly (string | null | undefined)[];
+}
+
+export function computeKnowledgeReadiness(
+  map: MapReadinessInput,
+  stages: readonly KnowledgeStageInput[],
+): MapReadinessResult {
+  const mapReasons: ReadinessReason[] = [];
+  if (!map.workTypeName || map.workTypeName.trim() === '') mapReasons.push('NO_WORK_TYPE_NAME');
+  if (stages.length === 0) mapReasons.push('NO_STAGES');
+
+  const perStage: PerStageReadiness[] = stages.map((stage) => {
+    const reasons: ReadinessReason[] = [];
+    if (!stage.label || stage.label.trim() === '') reasons.push('NO_STAGE_NAME');
+    if (!stage.texts.some((t) => !!t && t.trim() !== '')) reasons.push('STAGE_HAS_NO_TEXT');
+    return {stageKey: stage.key, ready: reasons.length === 0, reasons};
+  });
+
+  const readyCount = perStage.filter((s) => s.ready).length;
+  const total = perStage.length;
+  const ready = mapReasons.length === 0 && total > 0 && readyCount === total;
   return {ready, readyCount, total, perStage, mapReasons};
 }
 

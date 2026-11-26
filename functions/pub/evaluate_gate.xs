@@ -32,6 +32,18 @@ function "pub/evaluate_gate" {
     // EXC-1 (US-EXC-1-01) — optional passthrough to evaluate_readiness
     // (from exceptions/exception_targets). Warnings only; never a gate failure.
     json exception_targets?
+
+    // MAPKIND-1 (US-MAPKIND-1-02) — the map, so the gate can ask its kind.
+    // 0 (omitted) = action = exactly the old check, so older callers are
+    // unchanged. A KNOWLEDGE map (an idea, a playbook, a how-to) is read and
+    // signed off, never planned: its check keeps only the name and stage
+    // rules (an allow-list below), adds "every stage has written text"
+    // (STAGE_HAS_NO_TEXT: the stage goal or any cell), and drops the
+    // done-when warning. Twin: readiness.ts::computeKnowledgeReadiness,
+    // golden file src/fixtures/knowledge-readiness-golden.json.
+    int journey_map_id? {
+      description = "Optional. The map's id; enables the knowledge-map check (MAPKIND-1)."
+    }
   }
 
   stack {
@@ -39,8 +51,210 @@ function "pub/evaluate_gate" {
       input = {snapshot: $input.snapshot, items_cells: $input.items_cells, exception_targets: $input.exception_targets}
     } as $readiness
 
+    // ── MAPKIND-1: which check runs ──────────────────────────────────────
+    var $kind {
+      value = "action"
+    }
+
+    var $kind_key {
+      value = $input.journey_map_id|to_text
+    }
+
+    conditional {
+      if ($input.journey_map_id != 0) {
+        function.run "map/kind_of" {
+          input = {map_ids: [$input.journey_map_id]}
+        } as $kind_answer
+
+        var.update $kind {
+          value = (($kind_answer.kinds|get:$kind_key:null) ?? "action")
+        }
+      }
+    }
+
+    // Knowledge: keep only the name and stage rules from readiness (an
+    // allow-list, so no work rule can slip through under a new code).
+    var $kept_blockers {
+      value = []
+    }
+
+    var $rd_blockers {
+      value = $readiness.blockers ?? []
+    }
+
+    foreach ($rd_blockers) {
+      each as $rb {
+        conditional {
+          if ($rb.code == "NO_WORK_TYPE_NAME" || $rb.code == "NO_STAGES" || $rb.code == "NO_STAGE_NAME") {
+            array.push $kept_blockers {
+              value = $rb
+            }
+          }
+        }
+      }
+    }
+
+    var $kept_warnings {
+      value = []
+    }
+
+    var $rd_warnings {
+      value = $readiness.warnings ?? []
+    }
+
+    foreach ($rd_warnings) {
+      each as $rw {
+        conditional {
+          if ($rw.code != "NO_DONE_WHEN") {
+            array.push $kept_warnings {
+              value = $rw
+            }
+          }
+        }
+      }
+    }
+
+    // Knowledge: every stage needs written text, its goal or any cell. Two
+    // passes (CLAUDE.md): sum each stage's text length into a pre-seeded
+    // map with no conditional in the loop, then branch on the loop item.
+    var $stage_rows {
+      value = []
+    }
+
+    var $knowledge_ready_count {
+      value = 0
+    }
+
+    conditional {
+      if ($kind == "knowledge") {
+        db.query journey_stage {
+          where = $db.journey_stage.journey_map == $input.journey_map_id
+          sort = {display_order: "asc"}
+          return = {type: "list"}
+        } as $k_stages
+
+        db.query journey_cell {
+          where = $db.journey_cell.journey_map == $input.journey_map_id
+          return = {type: "list"}
+        } as $k_cells
+
+        var $text_len {
+          value = {}
+        }
+
+        var $tk {
+          value = ""
+        }
+
+        var $tl {
+          value = 0
+        }
+
+        var $prev_len {
+          value = 0
+        }
+
+        var $sum_len {
+          value = 0
+        }
+
+        foreach ($k_stages) {
+          each as $ks {
+            var.update $tk {
+              value = $ks.id|to_text
+            }
+
+            var.update $tl {
+              value = ($ks.stage_goal ?? "")|trim|strlen
+            }
+
+            var.update $text_len {
+              value = $text_len|set:$tk:$tl
+            }
+          }
+        }
+
+        foreach ($k_cells) {
+          each as $kc {
+            var.update $tk {
+              value = $kc.stage|to_text
+            }
+
+            var.update $tl {
+              value = ($kc.content ?? "")|trim|strlen
+            }
+
+            var.update $prev_len {
+              value = (($text_len|get:$tk:null) ?? 0)
+            }
+
+            var.update $sum_len {
+              value = $prev_len + $tl
+            }
+
+            var.update $text_len {
+              value = $text_len|set:$tk:$sum_len
+            }
+          }
+        }
+
+        var $label_len {
+          value = 0
+        }
+
+        foreach ($k_stages) {
+          each as $ks2 {
+            var.update $tk {
+              value = $ks2.id|to_text
+            }
+
+            var.update $tl {
+              value = (($text_len|get:$tk:null) ?? 0)
+            }
+
+            var.update $label_len {
+              value = ($ks2.label ?? "")|trim|strlen
+            }
+
+            array.push $stage_rows {
+              value = {stage_key: $ks2.key, text_len: $tl, label_len: $label_len}
+            }
+          }
+        }
+
+        foreach ($stage_rows) {
+          each as $r {
+            conditional {
+              if ($r.text_len == 0) {
+                array.push $kept_blockers {
+                  value = {
+                    code     : "STAGE_HAS_NO_TEXT"
+                    stage_key: $r.stage_key
+                    lens_key : null
+                    message  : "Write what this stage says."
+                  }
+                }
+              }
+            }
+
+            var.update $knowledge_ready_count {
+              value = $knowledge_ready_count + (($r.text_len > 0 && $r.label_len > 0)|to_int)
+            }
+          }
+        }
+      }
+    }
+
     var $gate_failures {
-      value = $readiness.blockers
+      value = (($kind == "knowledge") ? $kept_blockers : $readiness.blockers)
+    }
+
+    var $gate_warnings {
+      value = (($kind == "knowledge") ? $kept_warnings : $readiness.warnings)
+    }
+
+    var $gate_ready_count {
+      value = (($kind == "knowledge") ? $knowledge_ready_count : $readiness.ready_count)
     }
 
     // A placeholder title is not a real name. Compared lower-cased and
@@ -126,8 +340,9 @@ function "pub/evaluate_gate" {
   response = {
     ready        : $ready
     gate_failures: $gate_failures
-    warnings     : $readiness.warnings
-    ready_count  : $readiness.ready_count
+    warnings     : $gate_warnings
+    ready_count  : $gate_ready_count
     total        : $readiness.total
+    kind         : $kind
   }
 }

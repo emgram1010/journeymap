@@ -131,6 +131,14 @@ either: it is any map with submaps, which `parent_map_id` already records.
 - **`planner/assert_maps_publishable` (live id 125) and `planner_ops/accept_maps` (347):** same logic as the repo.
 - **Not yet checked:** live 550 / 552 / `journey/delete_map_cascade` against the repo (do just before pushing), and BRIEF-1's state on 201 / snapshot / hash (needed for stories 02 and 03).
 
+### Story 02 — written and tested locally (2026-11-26, Opus 5.5). NOT pushed.
+
+- **Built:** `pub/evaluate_gate` takes an optional `journey_map_id`; with a knowledge map it keeps only NO_WORK_TYPE_NAME / NO_STAGES / NO_STAGE_NAME (an allow-list) plus PLACEHOLDER_TITLE and INACTIVE_ITEM, adds **STAGE_HAS_NO_TEXT** (the stage goal or any cell has text), drops the NO_DONE_WHEN warning, counts ready stages its own way, and answers `kind`. No id = action = the old check. `pub/evaluate_readiness` is untouched. Twin: `readiness.ts::computeKnowledgeReadiness`; golden file `src/fixtures/knowledge-readiness-golden.json` (8 cases). Callers 201, 520 and `pub/check_map_ready` pass the map id (one line each).
+- **Tests first:** `src/mapkind/knowledgeReadiness.test.ts`, 7 tests, failed before the code, pass after. `npm test` **1233 of 1233**; `tsc` clean.
+- **Live 201 differs from the repo:** BRIEF-1's brief-length block is in the repo file but not live. Push 201 as **live copy + the one-line change**, never the repo file. Live 94 (gate), 402 (`check_map_ready`) and 520 match their last commits.
+- **Push refused by the session's safety check** (asked for start, not push). Waiting for the founder's yes. Order when allowed: 94 → 402 → 520 → 201; then run the golden cases on a throwaway knowledge map.
+- **Story 03 still matters before real knowledge maps are published:** until it lands, a knowledge version freezes only the work rows, not the text.
+
 ### Stories 01 and 04 — pushed live and smoke-tested (2026-11-26, founder's yes)
 
 - **Pushed:** table `journey_map_kind` (190), `map/kind_of` (557), `map/set_kind` (558), endpoint `PATCH journey_map/{id}/kind` (709, journey-map group), and updates to `planner/assert_maps_publishable` (125), `planner_ops/accept_maps` (347), template endpoints 550 and 552, `journey/delete_map_cascade` (171). Live 550 / 552 / 171 / 125 / 347 were diffed against the repo first: same logic.

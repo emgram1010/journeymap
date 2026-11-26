@@ -1,0 +1,69 @@
+{
+  "_about": "MAPKIND-1 story 02. The publish check for a KNOWLEDGE map, case by case. readiness.ts::computeKnowledgeReadiness reads this file in UT-MAPKIND-04; the server gate (pub/evaluate_gate with a knowledge map) was run live over the same cases (epic Test Results). A stage's 'texts' are its goal plus every cell's text. 'blockers' are compared as a set of code + stage_key. Only these four codes exist for a knowledge map; owner, task, duration and partial-cell rules never apply.",
+  "cases": [
+    {
+      "name": "named stages with text are ready, with no owners, tasks or durations",
+      "title": "How to use: planning tools",
+      "stages": [
+        {"key": "s1", "label": "When to call", "texts": ["", "Call before you create a plan."]},
+        {"key": "s2", "label": "What to check", "texts": ["Check the plan is not archived."]}
+      ],
+      "expect": {"ready": true, "ready_count": 2, "total": 2, "blockers": []}
+    },
+    {
+      "name": "a stage goal alone counts as written text",
+      "title": "Playbook",
+      "stages": [
+        {"key": "s1", "label": "Tone", "texts": ["Plain words, short bullets."]}
+      ],
+      "expect": {"ready": true, "ready_count": 1, "total": 1, "blockers": []}
+    },
+    {
+      "name": "a stage with no text is a blocker",
+      "title": "Idea",
+      "stages": [
+        {"key": "s1", "label": "The idea", "texts": ["One shared library of maps."]},
+        {"key": "s2", "label": "Why now", "texts": ["", null]}
+      ],
+      "expect": {"ready": false, "ready_count": 1, "total": 2, "blockers": [{"code": "STAGE_HAS_NO_TEXT", "stage_key": "s2"}]}
+    },
+    {
+      "name": "spaces alone are not text",
+      "title": "Idea",
+      "stages": [
+        {"key": "s1", "label": "The idea", "texts": ["   ", "\n"]}
+      ],
+      "expect": {"ready": false, "ready_count": 0, "total": 1, "blockers": [{"code": "STAGE_HAS_NO_TEXT", "stage_key": "s1"}]}
+    },
+    {
+      "name": "an unnamed stage is a blocker",
+      "title": "How-to",
+      "stages": [
+        {"key": "s1", "label": "  ", "texts": ["Do this first."]}
+      ],
+      "expect": {"ready": false, "ready_count": 0, "total": 1, "blockers": [{"code": "NO_STAGE_NAME", "stage_key": "s1"}]}
+    },
+    {
+      "name": "an unnamed stage with no text gets both",
+      "title": "How-to",
+      "stages": [
+        {"key": "s1", "label": "", "texts": []}
+      ],
+      "expect": {"ready": false, "ready_count": 0, "total": 1, "blockers": [{"code": "NO_STAGE_NAME", "stage_key": "s1"}, {"code": "STAGE_HAS_NO_TEXT", "stage_key": "s1"}]}
+    },
+    {
+      "name": "no title blocks the map but not its stages",
+      "title": "",
+      "stages": [
+        {"key": "s1", "label": "Step", "texts": ["Text."]}
+      ],
+      "expect": {"ready": false, "ready_count": 1, "total": 1, "blockers": [{"code": "NO_WORK_TYPE_NAME", "stage_key": null}]}
+    },
+    {
+      "name": "no stages",
+      "title": "Empty",
+      "stages": [],
+      "expect": {"ready": false, "ready_count": 0, "total": 0, "blockers": [{"code": "NO_STAGES", "stage_key": null}]}
+    }
+  ]
+}

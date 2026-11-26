@@ -100,7 +100,7 @@ query "journey_map/{journey_map_id}/publish" verb=POST {
         }
 
         function.run "pub/evaluate_gate" {
-          input = {snapshot: $snapshot_result.snapshot, account_id: $journey_map.account_id}
+          input = {snapshot: $snapshot_result.snapshot, account_id: $journey_map.account_id, journey_map_id: $input.journey_map_id}
         } as $gate_result
 
         var.update $gate {

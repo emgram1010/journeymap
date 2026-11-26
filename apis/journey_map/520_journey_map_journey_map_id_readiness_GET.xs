@@ -142,7 +142,7 @@ query "journey_map/{journey_map_id}/readiness" verb=GET {
     } as $exception_targets
 
     function.run "pub/evaluate_gate" {
-      input = {snapshot: $snapshot_result.snapshot, items_cells: $items_cells_for_readiness, account_id: $journey_map.account_id, exception_targets: $exception_targets}
+      input = {snapshot: $snapshot_result.snapshot, items_cells: $items_cells_for_readiness, account_id: $journey_map.account_id, exception_targets: $exception_targets, journey_map_id: $input.journey_map_id}
     } as $gate
   }
 
