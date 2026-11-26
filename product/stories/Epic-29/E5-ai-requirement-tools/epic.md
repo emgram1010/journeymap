@@ -6,6 +6,7 @@
 **Size:** M
 **Model:** Sonnet 5.5 for stories 00–05. **Opus 5.5 review** after story 03 and 04 (they decide what an AI may write; same reason GOV-1 is Opus).
 **Depends on:** REQ-1 (E2, built) and REPEAT-1/REPEAT-2 (E1, E1b, built).
+**Also depends on (founder, 2026-11-26):** TOOLMAP-1 (`../../Epic-31/TOOLMAP-1-approved-map-per-tool/`). Every AI write tool needs an approved "how to use this tool" map. Stories 03 and 05 here must ship each new write tool WITH its map, and its build guard (TOOLMAP-1 story 06) must pass.
 **Read first:** `../README.md`, `../E2-requirements-and-qualifications/epic.md`, `../E1-repeat-a-plan/US-REPEAT-1-07-ai-can-draft-a-repeat.md`.
 
 ---
