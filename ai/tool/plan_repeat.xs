@@ -403,6 +403,7 @@ tool plan_repeat {
 
         var.update $out_message {
           value = $lead ~ $choice_note ~ "Draft plan made: " ~ $made.name ~ " (" ~ $made.start_date ~ " to " ~ $made.end_date ~ "). It is only a DRAFT: nothing was published, and every copied slot is marked 'needs review'. A person must review it and press Publish to live. You cannot publish it or clear the review marks."
+        }
 
         // The manager of an AI member is on the record for what it made.
         db.query ai_member_profile {

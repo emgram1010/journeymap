@@ -1,6 +1,6 @@
 # US-AIREQ-1-04b — A repeat refuses the dates and choices that make no sense
 
-**Epic:** AIREQ-1 · **Size:** S · **Model:** Opus 5.5 (date rules shared by the screen and the AI) · **Status:** 🔧 Written in the repo, tests green; NOT pushed to Xano (waiting for the founder's OK)
+**Epic:** AIREQ-1 · **Size:** S · **Model:** Opus 5.5 (date rules shared by the screen and the AI) · **Status:** ✅ Built, pushed live and tested live (2026-11-26)
 **Depends on:** 04 (live). **Found by:** a read-only review of the MCP server after story 04 (2026-11-26). Nothing here was probed live; story step 0 does that first.
 
 ## Description
@@ -120,4 +120,37 @@ Step 0, before anything: probe today's behaviour live on test account 13 with `r
 - UT-AIREQ-04B-01a/b/c/d, -02, -03, -04: all pass.
 - `npm test`: **1178 pass, 0 fail**. `tsc`: clean.
 - Two guard tests caught mistakes on the way and were satisfied, not weakened: UT-OBS-1-01 (severity must be `warn`), GUARD-REG-01 (one code, one message).
-- **Not done:** push of `repeat/period_dates`, `repeat/build_plan`, `repeat/create_plan`, `repeat/list_periods`, `repeat/preview`, new `repeat/sibling_overlap`, tool 202; live tests T-AIREQ-04B-1 to -5.
+
+### Live (2026-11-26, pushed with the founder's OK)
+
+**Pushed:** new `repeat/sibling_overlap` (id 552); `repeat/period_dates` (503), `repeat/build_plan` (459), `repeat/preview` (515), `repeat/list_periods` (506), `repeat/create_plan` (465); tool `plan_repeat` (202).
+
+**Drift check:** by timestamp, not by text. Each function's live `updated_at` was earlier than the commit that last changed its file, so nothing had been edited live since. The files were not diffed line by line.
+
+**Tests, test account 13, source plan 47 (2026-11-15 to 2026-11-28), run with `runWorkspaceFunction`:**
+
+| ID | Result |
+|---|---|
+| UT-AIREQ-04B-01 live twin | ✅ `period_dates`: before the source → E-REPEAT-012; day 366 after the end → allowed; day 367 → E-REPEAT-015; inside the source → E-REPEAT-003 (unchanged); empty → day after the end (unchanged) |
+| T-AIREQ-04B-1 sibling overlap | ✅ copy A made for 11-29 to 12-12. A repeat starting 12-05: preview rule and a real create both refused with E-REPEAT-011, naming copy A and its dates. Same start date again → `exists` with copy A's id (E-REPEAT-005 behaviour unchanged). Copy A archived → no longer blocks. Copy A deleted → no longer blocks |
+| T-AIREQ-04B-2 archived source | ✅ preview of the archived copy → E-REPEAT-013. "Restored source allowed" was not run separately (plan 47 is not archived and repeats normally) |
+| T-AIREQ-04B-3 both skips | ✅ preview and the real create both carry the E-REPEAT-014 warning; the plan was made, empty, with its map |
+| T-AIREQ-04B-4 several periods | ✅ 2 periods from 12-05: period 1 `possible: false` with E-REPEAT-011; period 2 `possible: true` |
+| T-AIREQ-04B-5 no change | ✅ plan 47 preview: people 2, days 4, jobs 7, steps 14, slots 4, start times 1, windows 1, row estimate 41: identical to story 04 |
+| Full write still works | ✅ a real, full repeat to 12-05 (after copy A was archived): `written` = 7 jobs, 14 steps, 4 placed, 4 reviews, 1 window, matching the preview |
+
+**Cleaned up:** both test copies deleted with `planner/delete_workspace_cascade` (it reported every row, and `plan_repeat` has no rows left for plan 47); the scratch helper function deleted. Event-log rows from the tests remain, as intended.
+
+**Not verified live:**
+- The tool's own message with the warning in it: a tool needs a copilot ticket and cannot be run with `runWorkspaceFunction`. The functions it calls are all verified above.
+- The refusals over real HTTP through the screen's endpoints (they call the same functions).
+- The `plan.repeat_empty` event row was not read back.
+
+**Found on the way:** `ai/tool/plan_repeat.xs` in the repo was missing one closing brace (the `var.update $out_message` in the draft branch). Live always had it, and both pushes supplied it; the repo file is now fixed to match.
+
+**Follow-ups (not built):**
+- The several-periods screen does not read `possible` yet.
+- `repeat/list_periods` does not refuse an archived source by itself (the preview and the create do).
+- A repeat of a repeat can still overlap a copy made from the original (different source); the sibling rule is per source.
+- `functions/ops/error_catalog.xs` holds no E-REPEAT code.
+- `publish_map` and `create_workspace` on the MCP server (see Out of scope).
