@@ -153,4 +153,13 @@ Step 0, before anything: probe today's behaviour live on test account 13 with `r
 - `repeat/list_periods` does not refuse an archived source by itself (the preview and the create do).
 - A repeat of a repeat can still overlap a copy made from the original (different source); the sibling rule is per source.
 - `functions/ops/error_catalog.xs` holds no E-REPEAT code.
-- `publish_map` and `create_workspace` on the MCP server (see Out of scope).
+- `create_workspace` on the MCP server (see Out of scope). `publish_map` is done, below.
+
+### `publish_map` taken off the MCP server (2026-11-26, the founder's decision)
+
+- Removed from the server's tool list (41 tools now) and from its instructions; the text now says a person presses Publish version, including in the scenario loop before `compare_scenarios`.
+- UT-AIREQ-04B-05 added (`cop10Publish.test.ts`). `npm test`: 1179 pass, 0 fail. `tsc` clean.
+- Pushed to MCP server 8 and read back: no `publish_map` anywhere in the live source. Live matched the repo before the push (this session pushed it last).
+- The tool itself (`ai/tool/publish_map.xs`) still exists and is still `ceiling` for AI members; nothing calls it from the MCP server or either copilot.
+- **Effect to know about:** an outside assistant can no longer finish the clone, edit, compare loop by itself; it must ask a person to publish the clone first.
+- **Not verified:** that a connected outside assistant's tool list has dropped it (clients cache the list until they reconnect).

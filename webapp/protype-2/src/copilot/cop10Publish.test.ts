@@ -100,3 +100,12 @@ test('UT-COP-10-07: the chat agent stays read-only and the copilot has no publis
   for (const w of writes) assert.ok(!toolList.includes(`{name: "${w}"}`), `chat mode has no ${w}`);
   assert.ok(!/\{name: "publish_map"\}/.test(read('ai/agent/emgram_copilot.xs')), 'the copilot has no publish tool');
 });
+
+// AIREQ-1 story 04b follow-up (founder's decision, 2026-11-26): the outside door has no publish tool either.
+// A signed-in person's own assistant drafts and checks; Publish version stays a button a person presses.
+test('UT-AIREQ-04B-05: the MCP server does not offer publish_map, and says who publishes', () => {
+  const mcp = read('ai/mcp_server/journey_map.xs');
+  assert.ok(!/publish_map/.test(mcp), 'publish_map is neither a tool nor mentioned');
+  assert.match(mcp, /\{name: "check_publish_ready"\}/, 'the checklist tool stays');
+  assert.match(mcp, /a person presses Publish version/);
+});

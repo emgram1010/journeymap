@@ -5,10 +5,10 @@
 mcp_server journey_map {
   canonical = "ju0Zh1JM"
   instructions = """
-      Use these tools to create, scaffold, fill, publish, search, and link journey maps on behalf of users.
+      Use these tools to create, scaffold, fill, search, and link journey maps on behalf of users. You never publish: Publish version is a button a person presses in Emgram.
     
       ## Core Build Flow
-      create_workspace → create_journey_map → scaffold_map → fill_cells → publish_map
+      create_workspace → create_journey_map → scaffold_map → fill_cells → check_publish_ready → a person presses Publish version
     
       ## Read / Query
       get_map           — full map state (stages, lenses, cells, fill summary)
@@ -23,7 +23,7 @@ mcp_server journey_map {
       clone_scenario    — deep-clone a map into a new scenario (stages + lenses + cells copied)
       update_cell       — write content into a single cell by stage_key + lens_key on the clone
       batch_update      — write improvements to multiple cells in one call; respects locked/confirmed
-      publish_map       — must be called on the clone before compare_scenarios
+      A person must press Publish version on the clone before compare_scenarios; say so and wait.
       compare_scenarios — side-by-side health scorecard for two maps
     
       ## Map Linking (exception / sub-journey / anti-journey wiring)
@@ -107,9 +107,9 @@ mcp_server journey_map {
     
       ## Rules
       - Always pass a valid journey_map_id obtained from create_journey_map, list_maps, or search_maps.
-      - publish_map must be called before compare_scenarios or link_map snapshot is included.
+      - A map must have a published version (a person presses Publish version) before compare_scenarios, or before a link_map snapshot is included.
       - Never guess a source_cell_id — always read it from get_map cells[] matched by stage_key + lens_key.
-      - Scenario edit loop: clone_scenario → update_cell/batch_update → publish_map → compare_scenarios.
+      - Scenario edit loop: clone_scenario → update_cell/batch_update → a person presses Publish version → compare_scenarios.
       - calculate_leakage is only valid on map_level='atomic' maps — guard enforced server-side.
     """
   tags = ["journey_map", "ai"]
@@ -119,7 +119,6 @@ mcp_server journey_map {
     {name: "create_journey_map"}
     {name: "scaffold_map"}
     {name: "fill_cells"}
-    {name: "publish_map"}
     {name: "list_maps"}
     {name: "get_map"}
     {name: "get_slice"}
