@@ -162,6 +162,8 @@ export const TABLE_MANIFEST: Record<string, TableExpectation> = {
   // Frozen at Publish version and never edited.
   journey_map_version_requirement: {naturalKeys: [['journey_map_version_id', 'stage_key', 'lens_key', 'requirement_id']], appendOnly: true},
   journey_map_version_needs_hash: {naturalKeys: [['journey_map_version_id']], appendOnly: true},
+  // TOOLMAP-1: one approved how-to-use map per AI write tool.
+  ai_tool_map: {naturalKeys: [['tool_name']]},
 
   // ── CAT-1 (phase-6): item-type / method catalogs ────────────────────
   // Built 2026-10-24 as local files 135/136; Xano assigns the real ids.

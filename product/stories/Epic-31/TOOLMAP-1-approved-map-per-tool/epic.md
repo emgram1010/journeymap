@@ -26,7 +26,7 @@ person published.
 1. **One map per write tool.** Each tool that changes anything has exactly one "how to use this tool" map.
 2. **Approved = published.** The map must have a published version (Publish version, a person's click), and the map must not be archived or deleted. Later draft edits do not count until published again.
 3. **Writes only.** Read-only tools are exempt, so the AI can always look before it acts.
-4. **Checked at the gate, every call.** `journey/tool_gate` (the first line of every tool) refuses a write when the tool has no approved map. One rule, one function: `ai/tool_map_check`.
+4. **Checked at the gate, every call.** `journey/tool_gate` (the first line of every tool) refuses a write when the tool has no approved map. One rule, one function: `aim/tool_map_check`.
 5. **The AI reads the map.** The published steps are given to the AI with the tool (the same way the playbook is), so the map is not just a permission but the instructions.
 6. **Report first, then enforce.** The existing gate switch pattern (`usr/tool_gate_mode`: report / enforce, for outside assistants and in-app agents separately) is reused: first log what WOULD be refused, then refuse.
 
@@ -47,7 +47,7 @@ person published.
 |---|---|
 | **Where the maps live** | One platform architecture, **"Emgram: how to use the AI tools"**, owned by the Emgram (founder) account. One map per write tool, titled by the tool's name. Every account's AI follows the same approved maps. (Decision 1.) |
 | **The binding** | A small table `ai_tool_map` (tool name → journey_map_id, one row per tool, unique tool name). Written only by an admin of the platform account. No column added to any existing table. |
-| **The rule function** | `ai/tool_map_check(tool)` → `{ok, reason, journey_map_id, version_id}`. Reasons: `no_map`, `not_published`, `archived`, `deleted`. Used by the gate, by Health, and by a build test. |
+| **The rule function** | `aim/tool_map_check(tool)` → `{ok, reason, journey_map_id, version_id}`. Reasons: `no_map`, `not_published`, `archived`, `deleted`. Used by the gate, by Health, and by a build test. |
 | **The gate hook** | In `journey/tool_gate`, only when kind is write: call the check; in report mode log a `would_refuse` event; in enforce mode refuse with **E-TOOLMAP-001** (no approved map) naming the tool and what a person must do. |
 | **The switch** | A new pair of switches in `usr/tool_gate_mode`: `outside_toolmap`, `inapp_toolmap`, each "off" / "report" / "enforce". Rollback = flip to report or off. |
 | **What the AI sees** | The tool's answer to a refused call says, in plain words, "this action has no approved map; ask the owner". The published map's steps are offered to the AI through `get_how_i_work` (one call lists every approved tool map that applies). |
@@ -58,7 +58,7 @@ one more check in front of them, never a replacement.
 
 ## 5. Rules that must not bend
 
-1. **One rule, one function** (`ai/tool_map_check`), called by the gate, Health and the build test.
+1. **One rule, one function** (`aim/tool_map_check`), called by the gate, Health and the build test.
 2. **Fail closed in enforce mode:** a lookup error refuses the write and logs a failure (never silently allows).
 3. **No AI can approve its own map.** Publishing a tool map is a person's Publish version; the gate refuses any AI write to a map in the tool-maps architecture (it is a `ceiling` area).
 4. **Ceiling tools stay ceiling.** `publish_map`, `create_workspace` and the rest stay refused for AI regardless of maps.
@@ -70,7 +70,7 @@ one more check in front of them, never a replacement.
 | Story | What | Size | Model |
 |---|---|---|---|
 | 00 | Check what is live: every tool and its kind, the gate code, the mode switch, how "published" and "deleted" are read | S | Sonnet |
-| 01 | The binding table and the one rule (`ai_tool_map`, `ai/tool_map_check`), with tests | M | **Opus** |
+| 01 | The binding table and the one rule (`ai_tool_map`, `aim/tool_map_check`), with tests | M | **Opus** |
 | 02 | The gate hook, in report mode; Health panel | M | **Opus** |
 | 03 | Write one map per write tool (40) in the platform architecture; founder publishes them | L | Haiku drafts, founder publishes |
 | 04 | The AI reads the maps: `get_how_i_work`, the MCP server text and both copilot prompts explain the rule | S | Sonnet |
@@ -92,7 +92,7 @@ one more check in front of them, never a replacement.
 | ID | Test |
 |---|---|
 | UT-TOOLMAP-01 | Every tool file with `kind: "write"` has an entry in the binding list; read tools do not need one. |
-| UT-TOOLMAP-02 | The gate calls `ai/tool_map_check` only for writes, and only the mode switch decides report vs enforce. |
+| UT-TOOLMAP-02 | The gate calls `aim/tool_map_check` only for writes, and only the mode switch decides report vs enforce. |
 | UT-TOOLMAP-03 | No tool can write into the tool-maps architecture (ceiling). |
 | Live | For one tool: no map → would-refuse logged (report) / refused E-TOOLMAP-001 (enforce); map drafted but unpublished → refused; published → allowed; archived or deleted → refused; a read tool → never checked. Outside assistant and in-app copilot each. Mode off → identical to today. |
 
@@ -114,3 +114,12 @@ one more check in front of them, never a replacement.
 - **Published, archived, deleted:** Publish version sets the map's status to "active" and writes a `journey_map_version`; an archived map cannot be published; soft-deleted maps are read through `journey/deleted_map_ids` (reuse it, do not re-query the table).
 - **Platform architecture:** none exists yet. Story 03 creates "Emgram: how to use the AI tools" in the founder's account (2).
 - **Changed meanwhile by another session:** `publish_map` was taken off the live MCP server (41 tools listed). It remains a write tool file, refused for AI as a ceiling tool.
+
+### Story 01 — the binding table and the one rule (2026-11-26, Opus 5.5)
+
+- **Built and pushed (founder's yes):** table `ai_tool_map` (id 189; unique tool name, indexes on map and binder) and function `aim/tool_map_check` (id 554). The gate does NOT call it yet (story 02), so nothing changed for any AI.
+- **Tests first:** `src/copilot/toolMap.test.ts`, 5 source tests; the schema audit knows the table. `npm test` 1184 of 1184.
+- **Live, on five throwaway rows (deleted after):** a published map (193) → ok, version 29; a draft never published (357) → not_published; an archived map (189) → archived; a soft-deleted map (356) → deleted; a map id that does not exist → deleted; a tool with no row (`plan_repeat`) → no_map. A second row for the same tool was refused by the database.
+- **Not tested live:** "a published map edited again as a draft stays ok" (the rule reads only versions, so it holds by design).
+- **Found:** `deleteTableContentBulk` reported success_total 0 and deleted nothing; the rows were removed one by one. Use single deletes for cleanup.
+

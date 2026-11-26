@@ -20,6 +20,10 @@ Scenario: every write tool has a map
 Scenario: what a map says
   Then each map has: when to use it, read first, the steps in order, refusals, stop-and-ask points, and done-when
 
+Scenario: only an admin of the platform account writes the binding
+  When anyone else, or any AI, tries to bind a tool to a map
+  Then it is refused (moved here from story 01: the binding is written when the maps exist)
+
 Scenario: approval is a person's click
   Then no map is published by an AI; the founder publishes each one
 
