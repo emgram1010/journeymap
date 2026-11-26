@@ -131,7 +131,15 @@ either: it is any map with submaps, which `parent_map_id` already records.
 - **`planner/assert_maps_publishable` (live id 125) and `planner_ops/accept_maps` (347):** same logic as the repo.
 - **Not yet checked:** live 550 / 552 / `journey/delete_map_cascade` against the repo (do just before pushing), and BRIEF-1's state on 201 / snapshot / hash (needed for stories 02 and 03).
 
-### Story 02 — written and tested locally (2026-11-26, Opus 5.5). NOT pushed.
+### Story 02 — pushed live and smoke-tested (2026-11-26, founder's yes)
+
+- **Pushed:** `pub/evaluate_gate` (94), `pub/check_map_ready` (402, now also answers `kind`), endpoint 520 (also answers `kind`), endpoint 201 (live copy + the gate's `journey_map_id` only; BRIEF-1's block NOT pushed). The first 201 push was refused with a parse error and changed nothing; the second, matching the live layout, went through.
+- **Action maps unchanged, live:** map 358 → ready 4/4, no warnings; map 357 → the same 14 blockers as this morning (NO_OWNER + PARTIAL_WORK_CELL on 7 stages). Both answer `kind: action`.
+- **Knowledge map, live (throwaway map 376, deleted after):** text in a cell → ok; stage goal only → ok; spaces only → STAGE_HAS_NO_TEXT; no owner, task, duration or done-when rule appeared; 2/3 ready. After writing text on that stage → ready 3/3.
+- **Not run live:** Publish version itself on a knowledge map (endpoint 201 needs a sign-in token; it calls the same gate the readiness check does, with the same input); the unnamed-stage and no-title cases (the map tools refuse a blank name, so they are covered by the golden file and readiness rules only).
+- **Cleanup:** map 376 deleted through the cascade; `journey_map_kind` back to 0 rows.
+
+### Story 02 — written and tested locally (2026-11-26, Opus 5.5)
 
 - **Built:** `pub/evaluate_gate` takes an optional `journey_map_id`; with a knowledge map it keeps only NO_WORK_TYPE_NAME / NO_STAGES / NO_STAGE_NAME (an allow-list) plus PLACEHOLDER_TITLE and INACTIVE_ITEM, adds **STAGE_HAS_NO_TEXT** (the stage goal or any cell has text), drops the NO_DONE_WHEN warning, counts ready stages its own way, and answers `kind`. No id = action = the old check. `pub/evaluate_readiness` is untouched. Twin: `readiness.ts::computeKnowledgeReadiness`; golden file `src/fixtures/knowledge-readiness-golden.json` (8 cases). Callers 201, 520 and `pub/check_map_ready` pass the map id (one line each).
 - **Tests first:** `src/mapkind/knowledgeReadiness.test.ts`, 7 tests, failed before the code, pass after. `npm test` **1233 of 1233**; `tsc` clean.

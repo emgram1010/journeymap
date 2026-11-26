@@ -133,5 +133,6 @@ function "pub/check_map_ready" {
     total      : $gate.total
     status     : $journey_map.status
     title      : $journey_map.title
+    kind       : $gate.kind
   }
 }

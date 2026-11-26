@@ -153,5 +153,6 @@ query "journey_map/{journey_map_id}/readiness" verb=GET {
     ready_count  : $gate.ready_count
     total        : $gate.total
     gate_failures: $gate.gate_failures
+    kind         : $gate.kind
   }
 }
