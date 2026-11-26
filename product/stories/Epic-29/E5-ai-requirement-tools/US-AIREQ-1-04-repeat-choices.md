@@ -1,6 +1,6 @@
 # US-AIREQ-1-04 — The AI can repeat a plan with the screen's choices
 
-**Epic:** AIREQ-1 · **Size:** S · **Model:** Sonnet 5.5 · **Status:** 🔧 Written in the repo and tests green; NOT pushed to Xano (waiting for the founder's OK)
+**Epic:** AIREQ-1 · **Size:** S · **Model:** Sonnet 5.5 · **Status:** ✅ Built and pushed live (2026-11-26)
 **Depends on:** 00 (independent of 01–03)
 
 ## Description
