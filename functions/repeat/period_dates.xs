@@ -110,6 +110,43 @@ function "repeat/period_dates" {
         }
       }
     }
+
+    // AIREQ-1 story 04b: a repeat goes FORWARD, and not absurdly far. Before the source plan is refused (E-REPEAT-012); so is a start more than 366 days after the source ends, or 8 plan lengths when that is longer (E-REPEAT-015; so "8 periods" of a long plan stays possible). Checked after the overlap rule, so a date inside the source keeps its own code.
+    var $ahead_days {
+      value = ($new_start_ms - $src_end_ms) / 86400000
+    }
+
+    var $eight_lengths {
+      value = $length_days * 8
+    }
+
+    var $max_ahead {
+      value = (($eight_lengths > 366) ? $eight_lengths : 366)
+    }
+
+    conditional {
+      if ($reject_code == "" && $new_start_ms < $src_start_ms) {
+        var.update $reject_code {
+          value = "E-REPEAT-012"
+        }
+
+        var.update $reject_msg {
+          value = "A repeat can't start before the plan it copies. Pick a start date after this plan ends. (E-REPEAT-012)"
+        }
+      }
+    }
+
+    conditional {
+      if ($reject_code == "" && $ahead_days > $max_ahead) {
+        var.update $reject_code {
+          value = "E-REPEAT-015"
+        }
+
+        var.update $reject_msg {
+          value = "That start date is too far ahead. Pick a date within a year of this plan's end, or repeat the latest copy instead. (E-REPEAT-015)"
+        }
+      }
+    }
   }
 
   response = {

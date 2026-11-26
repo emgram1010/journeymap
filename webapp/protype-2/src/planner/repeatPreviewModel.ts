@@ -105,15 +105,32 @@ export const windowOverlaps = (sourceStart: string, sourceEnd: string, newStart:
   return n <= e && newEnd >= s;
 };
 
-export type StartDateCheck = {ok: true} | {ok: false; code: 'E-REPEAT-002' | 'E-REPEAT-003'; message: string};
+export type StartDateCheck =
+  | {ok: true}
+  | {ok: false; code: 'E-REPEAT-002' | 'E-REPEAT-003' | 'E-REPEAT-012' | 'E-REPEAT-015'; message: string};
 
-/** The same two refusals the server makes, with the same codes. */
+/** How many days after the source plan ends a repeat may start: 366, or 8 plan lengths when that is longer. */
+export const maxStartAheadDays = (lengthDays: number): number => Math.max(366, lengthDays * 8);
+
+/** The same date refusals the server makes (repeat/period_dates), with the same codes, in the same order. */
 export const validateStartDate = (newStart: string, sourceStart: string, sourceEnd: string): StartDateCheck => {
-  if (toMs(newStart) === null) {
+  const n = toMs(newStart);
+  if (n === null) {
     return {ok: false, code: 'E-REPEAT-002', message: 'Pick a start date for the new plan.'};
   }
   if (windowOverlaps(sourceStart, sourceEnd, newStart)) {
     return {ok: false, code: 'E-REPEAT-003', message: 'The new plan would overlap this one. Pick a start date after this plan ends.'};
+  }
+  const s = toMs(sourceStart);
+  const e = toMs(sourceEnd);
+  if (s !== null && e !== null) {
+    if (n < s) {
+      return {ok: false, code: 'E-REPEAT-012', message: "A repeat can't start before the plan it copies. Pick a start date after this plan ends."};
+    }
+    const lengthDays = Math.round((e - s) / DAY_MS) + 1;
+    if (Math.round((n - e) / DAY_MS) > maxStartAheadDays(lengthDays)) {
+      return {ok: false, code: 'E-REPEAT-015', message: "That start date is too far ahead. Pick a date within a year of this plan's end, or repeat the latest copy instead."};
+    }
   }
   return {ok: true};
 };

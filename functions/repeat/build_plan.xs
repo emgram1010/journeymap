@@ -54,6 +54,40 @@ function "repeat/build_plan" {
       value = $dates.length_days
     }
 
+    // AIREQ-1 story 04b: an archived plan is not in use, so it is not repeated (restore it first). After the date rules, so a bad date keeps its own code.
+    var $src_archived {
+      value = ($ws.is_archived == true)
+    }
+
+    conditional {
+      if ($reject_code == "" && $src_archived == true) {
+        var.update $reject_code {
+          value = "E-REPEAT-013"
+        }
+
+        var.update $reject_msg {
+          value = "This plan is archived. Restore it before repeating it. (E-REPEAT-013)"
+        }
+      }
+    }
+
+    // AIREQ-1 story 04b: would the new window land on another copy of this same plan? The one rule, shared with repeat/list_periods.
+    function.run "repeat/sibling_overlap" {
+      input = {account_id: $input.account_id, workspace_id: $input.workspace_id, new_start: $new_start, new_end: $new_end}
+    } as $sibling
+
+    conditional {
+      if ($reject_code == "" && $sibling.reject_code != "") {
+        var.update $reject_code {
+          value = $sibling.reject_code
+        }
+
+        var.update $reject_msg {
+          value = $sibling.reject_msg
+        }
+      }
+    }
+
     // ── A free name that shows the start date: the one rule, shared with repeat/list_periods ──
     function.run "repeat/free_name" {
       input = {account_id: $input.account_id, source_name: $ws.name, start_date: $new_start}
@@ -134,6 +168,19 @@ function "repeat/build_plan" {
 
     var.update $sa {
       value = $sa|to_int
+    }
+
+    // AIREQ-1 story 04b: leaving out the people AND the jobs makes an empty plan. Allowed, never silent.
+    var $warnings {
+      value = []
+    }
+
+    conditional {
+      if ($sp == 1 && $sj == 1) {
+        array.push $warnings {
+          value = {code: "E-REPEAT-014", message: "The new plan will be empty: the people and the jobs are both left out. (E-REPEAT-014)"}
+        }
+      }
     }
 
     var $agent_off {
@@ -1160,5 +1207,6 @@ function "repeat/build_plan" {
     people     : $people
     jobs       : $jobs
     choices    : $choices
+    warnings   : $warnings
   }
 }

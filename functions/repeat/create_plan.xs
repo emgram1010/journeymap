@@ -1174,6 +1174,44 @@ function "repeat/create_plan" {
       }
     }
 
+    // AIREQ-1 story 04b: what repeat/build_plan warned about (an empty plan) is said again in the answer, and logged.
+    var $plan_warnings {
+      value = $plan.warnings ?? []
+    }
+
+    var $plan_warning_count {
+      value = $plan_warnings|count
+    }
+
+    foreach ($plan_warnings) {
+      each as $pw {
+        array.push $warnings {
+          value = $pw
+        }
+      }
+    }
+
+    conditional {
+      if ($write_ok == true && $plan_warning_count > 0) {
+        function.run "ops/log_event" {
+          input = {
+            feature       : "REPEAT-1"
+            step          : "plan.repeat_empty"
+            outcome       : "success"
+            severity      : "warn"
+            error_code    : "E-REPEAT-014"
+            message       : "Plan repeated with nothing in it: the people and the jobs were both left out by choice."
+            user_id       : $input.user_id
+            account_id    : $input.account_id
+            entity_type   : "planner_workspace"
+            entity_id     : $new_ws_id
+            correlation_id: $input.correlation_id
+            metadata      : {source_workspace_id: $input.workspace_id, choices: $plan.choices}
+          }
+        } as $_logged_empty
+      }
+    }
+
     var $people_skipped {
       value = $counts.people_left_off + $counts.maps_left_out
     }

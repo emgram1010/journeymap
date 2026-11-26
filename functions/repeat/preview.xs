@@ -138,5 +138,6 @@ function "repeat/preview" {
     step_changes: $step_changes
     left_out    : $left_out
     choices     : $plan.choices
+    warnings    : $plan.warnings
   }
 }

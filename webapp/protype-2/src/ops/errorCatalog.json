@@ -643,6 +643,56 @@
     "severity": "info",
     "fix_hint": "Choose between 1 and 8 periods. To plan further ahead, repeat the last plan made."
   },
+  "E-REPEAT-011": {
+    "code": "E-REPEAT-011",
+    "feature": "REPEAT-1",
+    "user_message": "This plan was already repeated to dates that overlap these. Pick a start date after that copy ends, or archive it first.",
+    "what_happened": "A repeat was refused because another copy of the same plan, still in use, already covers some of the same days. Nothing was made.",
+    "likely_cause": "The plan was repeated before with a different start date, and the new dates run into that copy.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "The message names the copy. Start after it ends, or archive or delete that copy if it was a mistake."
+  },
+  "E-REPEAT-012": {
+    "code": "E-REPEAT-012",
+    "feature": "REPEAT-1",
+    "user_message": "A repeat can't start before the plan it copies. Pick a start date after this plan ends.",
+    "what_happened": "A repeat was refused because its start date was before the plan it copies. Nothing was made.",
+    "likely_cause": "A typo in the date, or an attempt to repeat a plan backwards.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Choose a date after the plan ends."
+  },
+  "E-REPEAT-013": {
+    "code": "E-REPEAT-013",
+    "feature": "REPEAT-1",
+    "user_message": "This plan is archived. Restore it before repeating it.",
+    "what_happened": "A repeat was refused because the plan being copied is archived. Nothing was made.",
+    "likely_cause": "The plan was archived and someone, or an AI, tried to repeat it.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Restore the plan from the archived list, then repeat it."
+  },
+  "E-REPEAT-014": {
+    "code": "E-REPEAT-014",
+    "feature": "REPEAT-1",
+    "user_message": "The new plan will be empty: the people and the jobs are both left out.",
+    "what_happened": "A repeat was made (or previewed) with both the people and the jobs left out by choice, so the new plan holds only its dates and maps. This is a warning, not a refusal.",
+    "likely_cause": "Both choices were switched on, on the screen or by an AI.",
+    "owner": "user",
+    "severity": "warn",
+    "fix_hint": "Nothing to fix if an empty plan was wanted. Otherwise delete the copy and repeat again with people or jobs kept."
+  },
+  "E-REPEAT-015": {
+    "code": "E-REPEAT-015",
+    "feature": "REPEAT-1",
+    "user_message": "That start date is too far ahead. Pick a date within a year of this plan's end, or repeat the latest copy instead.",
+    "what_happened": "A repeat was refused because its start date was more than 366 days (or 8 plan lengths, when that is longer) after the plan it copies ends. Nothing was made.",
+    "likely_cause": "A typo in the year, or planning far ahead from an old plan.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Choose a nearer date. To plan further ahead, repeat the latest copy instead of the original."
+  },
   "E-REPEAT-007": {
     "code": "E-REPEAT-007",
     "feature": "REPEAT-1",

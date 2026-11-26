@@ -1,6 +1,6 @@
 # US-AIREQ-1-04b — A repeat refuses the dates and choices that make no sense
 
-**Epic:** AIREQ-1 · **Size:** S · **Model:** Opus 5.5 (date rules shared by the screen and the AI) · **Status:** 📋 Not built
+**Epic:** AIREQ-1 · **Size:** S · **Model:** Opus 5.5 (date rules shared by the screen and the AI) · **Status:** 🔧 Written in the repo, tests green; NOT pushed to Xano (waiting for the founder's OK)
 **Depends on:** 04 (live). **Found by:** a read-only review of the MCP server after story 04 (2026-11-26). Nothing here was probed live; story step 0 does that first.
 
 ## Description
@@ -98,6 +98,26 @@ Step 0, before anything: probe today's behaviour live on test account 13 with `r
 - **A preview is a read with no cap** and takes about 3 seconds. Not a problem at today's volumes; a rate limit is a GOV-1-shaped item.
 - **`skip_job_ids` is free-form JSON on the tool** and an `int[]` in the function. Junk is expected to be refused by the function; not verified.
 
+## What changed from the plan above (decided while building)
+
+- **D-3 refined:** the limit is 366 days after the source ends, **or 8 plan lengths when that is longer**. A flat 366 days would have broken "repeat for 8 periods" on any plan longer than about 45 days.
+- **Two codes, not one:** the guard test GUARD-REG-01 allows one meaning per code, so "before the source" is E-REPEAT-012 and "too far ahead" is **E-REPEAT-015**.
+- **D-5 has its own code:** the empty-plan warning is **E-REPEAT-014** (E-REPEAT-007 means something else: no job *could* be repeated).
+- **The sibling rule is its own function**, `repeat/sibling_overlap`, called by `repeat/build_plan` and `repeat/list_periods` (house rule: a shared rule is never copied).
+- **Catalog:** the five codes went into the app catalog only. The server-side `functions/ops/error_catalog.xs` holds no E-REPEAT code at all today (a gap older than this story; follow-up).
+- **Tests live in** `webapp/protype-2/src/planner/repeatChoicesModel.test.ts`, because `npm test` runs a fixed list of files and that one is on it.
+- **Several periods:** each period now carries `possible`, `reject_code`, `reject_msg`. The screen does not read them yet; a period that cannot be made is still refused by the server when it is created (follow-up: show it greyed out).
+
 ## Test Results
 
-Not built.
+### Step 0 — live probe before any change (2026-11-26, read-only)
+
+- `repeat/period_dates`, source 2026-11-15 to 2026-11-28: start **2026-01-01 accepted** (shift -318 days); start **9990-01-01 accepted**. Gap 2 is real.
+- Gaps 1, 3, 4 confirmed by reading the code: no query of other copies, `is_archived` never tested in `repeat/*` or `planner/assert_workspace`, no warning when both skips are on.
+
+### Repo (2026-11-26, nothing pushed)
+
+- UT-AIREQ-04B-01a/b/c/d, -02, -03, -04: all pass.
+- `npm test`: **1178 pass, 0 fail**. `tsc`: clean.
+- Two guard tests caught mistakes on the way and were satisfied, not weakened: UT-OBS-1-01 (severity must be `warn`), GUARD-REG-01 (one code, one message).
+- **Not done:** push of `repeat/period_dates`, `repeat/build_plan`, `repeat/create_plan`, `repeat/list_periods`, `repeat/preview`, new `repeat/sibling_overlap`, tool 202; live tests T-AIREQ-04B-1 to -5.

@@ -92,6 +92,18 @@ function "repeat/list_periods" {
       value = false
     }
 
+    var $p_code {
+      value = ""
+    }
+
+    var $p_msg {
+      value = ""
+    }
+
+    var $p_ok {
+      value = true
+    }
+
     while ($i < $count) {
       each {
         var.update $n_val {
@@ -127,8 +139,25 @@ function "repeat/list_periods" {
           value = ($exists_id != 0)
         }
 
+        // AIREQ-1 story 04b: a period that cannot be made says so, with its reason; the others are unaffected. The date rule first, then the copy it would land on (the one rule, shared with repeat/build_plan).
+        function.run "repeat/sibling_overlap" {
+          input = {account_id: $input.account_id, workspace_id: $input.workspace_id, new_start: $pd.new_start, new_end: $pd.new_end}
+        } as $psib
+
+        var.update $p_code {
+          value = (($pd.reject_code != "") ? $pd.reject_code : $psib.reject_code)
+        }
+
+        var.update $p_msg {
+          value = (($pd.reject_code != "") ? $pd.reject_msg : $psib.reject_msg)
+        }
+
+        var.update $p_ok {
+          value = ($p_code == "")
+        }
+
         array.push $periods {
-          value = {n: $n_val, start_date: $pd.new_start, end_date: $pd.new_end, shift_days: $pd.shift_days, weekdays_align: $pd.weekdays_align, name: $pn.name, exists: $is_made, existing_workspace_id: $exists_id}
+          value = {n: $n_val, start_date: $pd.new_start, end_date: $pd.new_end, shift_days: $pd.shift_days, weekdays_align: $pd.weekdays_align, name: $pn.name, exists: $is_made, existing_workspace_id: $exists_id, possible: $p_ok, reject_code: $p_code, reject_msg: $p_msg}
         }
 
         var.update $i {

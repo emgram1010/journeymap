@@ -336,8 +336,21 @@ tool plan_repeat {
       value = ((($preview.choices.skip_assignments == true && $preview.choices.skip_people != true) ? "By your choice the scheduled assignments are left out. " : ""))
     }
 
+    // AIREQ-1 story 04b: what the repeat itself warns about (an empty plan), in its own words.
+    var $warn_note {
+      value = ""
+    }
+
+    foreach ($preview.warnings) {
+      each as $pw {
+        var.update $warn_note {
+          value = $warn_note ~ "Warning: " ~ $pw.message ~ " "
+        }
+      }
+    }
+
     var $choice_note {
-      value = $ch_people ~ $ch_jobs ~ $ch_assign
+      value = $ch_people ~ $ch_jobs ~ $ch_assign ~ $warn_note
     }
 
     var.update $out_choices {

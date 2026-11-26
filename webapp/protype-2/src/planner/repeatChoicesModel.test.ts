@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
+import {validateStartDate, maxStartAheadDays} from './repeatPreviewModel';
 import {
   DEFAULT_CHOICES,
   setChoice,
@@ -105,4 +106,81 @@ test('UT-REPEAT2-08: delete is an admin person, a no-history plan, one transacti
     assert.ok(!new RegExp(`db\\.del ${t} `).test(cascade), `history table ${t} is never deleted`);
   }
   assert.ok(!/field_name = "(workspace_id|work_item_id|planner_task_id|timeline_id)"/.test(cascade), 'every row is deleted by its own id');
+});
+
+// AIREQ-1 story 04b - a repeat refuses dates and choices that make no sense. The rules live in the shared
+// XanoScript functions (so the screen, the copilot and outside assistants cannot differ); the date limits
+// have a TypeScript twin, tested here with the same cases the live function is checked against.
+
+// source plan: 2026-12-01 .. 2026-12-14 (14 days)
+const S = '2026-12-01';
+const E = '2026-12-14';
+
+test('UT-AIREQ-04B-01a: a start date before the source plan is refused with E-REPEAT-012', () => {
+  const r = validateStartDate('2026-11-01', S, E);
+  assert.equal(r.ok === false && r.code, 'E-REPEAT-012');
+  // overlapping from the front is still the overlap code, as before
+  const o = validateStartDate('2026-11-25', S, E);
+  assert.equal(o.ok === false && o.code, 'E-REPEAT-003');
+});
+
+test('UT-AIREQ-04B-01b: at most 366 days (or 8 plan lengths, whichever is longer) after the source ends', () => {
+  assert.equal(maxStartAheadDays(14), 366);
+  assert.equal(maxStartAheadDays(90), 720, '8 periods of a 90-day plan must stay possible');
+  assert.deepEqual(validateStartDate('2027-12-15', S, E), {ok: true}, 'day 366 after the end is allowed');
+  const far = validateStartDate('2027-12-16', S, E);
+  assert.equal(far.ok === false && far.code, 'E-REPEAT-015', 'day 367 is refused');
+  const typo = validateStartDate('9990-01-01', S, E);
+  assert.equal(typo.ok === false && typo.code, 'E-REPEAT-015');
+});
+
+test('UT-AIREQ-04B-01c: what was allowed and refused before is unchanged', () => {
+  assert.deepEqual(validateStartDate('2026-12-15', S, E), {ok: true});
+  const over = validateStartDate('2026-12-10', S, E);
+  assert.equal(over.ok === false && over.code, 'E-REPEAT-003');
+  const bad = validateStartDate('2026-13-45', S, E);
+  assert.equal(bad.ok === false && bad.code, 'E-REPEAT-002');
+});
+
+test('UT-AIREQ-04B-01d: the server rule is in repeat/period_dates, the one place both callers share', () => {
+  const pd = read('functions/repeat/period_dates.xs');
+  assert.match(pd, /E-REPEAT-012/);
+  assert.match(pd, /E-REPEAT-015/);
+  assert.match(pd, /366/);
+  for (const f of ['functions/repeat/build_plan.xs', 'functions/repeat/list_periods.xs']) {
+    assert.match(read(f), /function\.run "repeat\/period_dates"/, f);
+  }
+});
+
+test('UT-AIREQ-04B-02: the sibling and archived checks live in the shared functions, never in the tool or an endpoint', () => {
+  const plan = read('functions/repeat/build_plan.xs');
+  assert.match(plan, /function\.run "repeat\/sibling_overlap"/, 'build_plan asks the one sibling rule');
+  assert.match(plan, /E-REPEAT-013/, 'build_plan refuses an archived source');
+  assert.match(read('functions/repeat/list_periods.xs'), /function\.run "repeat\/sibling_overlap"/, 'each listed period asks the same rule');
+  const sib = read('functions/repeat/sibling_overlap.xs');
+  assert.match(sib, /E-REPEAT-011/);
+  assert.match(sib, /is_archived == false/, 'an archived copy does not block');
+  assert.match(sib, /new_start_date != /, 'the exact same start date stays the "already repeated" answer (E-REPEAT-005)');
+  assert.ok(!/db\.(add|patch|edit|del)\b/.test(sib), 'it only reads');
+  const tool = read('ai/tool/plan_repeat.xs');
+  assert.ok(!/E-REPEAT-01[1235]/.test(tool), 'the tool holds no copy of the rules');
+  assert.ok(!/sibling_overlap/.test(tool));
+});
+
+// The server-side catalog (functions/ops/error_catalog.xs) holds no E-REPEAT code at all today; the app
+// catalog is the one the Health page and UT-OBS-1-02 read, so that is where these go (gap noted in the story).
+test('UT-AIREQ-04B-03: the new codes are in the catalog', () => {
+  for (const code of ['E-REPEAT-011', 'E-REPEAT-012', 'E-REPEAT-013', 'E-REPEAT-014', 'E-REPEAT-015']) {
+    assert.match(read('webapp/protype-2/src/ops/errorCatalog.json'), new RegExp(`"${code}"`), `${code} in the app catalog`);
+  }
+});
+
+test('UT-AIREQ-04B-04: an empty repeat (people and jobs both left out) is allowed but never silent', () => {
+  const plan = read('functions/repeat/build_plan.xs');
+  assert.match(plan, /E-REPEAT-014/);
+  assert.match(plan, /warnings\s*:/, 'the plan answer carries warnings');
+  assert.match(read('functions/repeat/preview.xs'), /warnings\s*:\s*\$plan\.warnings/, 'the preview passes them on');
+  assert.match(read('functions/repeat/create_plan.xs'), /\$plan\.warnings/, 'the copy passes them on');
+  const tool = read('ai/tool/plan_repeat.xs');
+  assert.match(tool, /\$preview\.warnings/, 'the AI reads the warning out');
 });
