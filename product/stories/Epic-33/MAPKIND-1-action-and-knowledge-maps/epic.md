@@ -131,7 +131,17 @@ either: it is any map with submaps, which `parent_map_id` already records.
 - **`planner/assert_maps_publishable` (live id 125) and `planner_ops/accept_maps` (347):** same logic as the repo.
 - **Not yet checked:** live 550 / 552 / `journey/delete_map_cascade` against the repo (do just before pushing), and BRIEF-1's state on 201 / snapshot / hash (needed for stories 02 and 03).
 
-### Story 03 — written and tested locally (2026-11-26, Opus 5.5). NOT pushed.
+### Story 03 — pushed live and checked (2026-11-26, founder's yes)
+
+- **Pushed:** `pub/canonical_hash` (91), then `pub/build_map_snapshot` (92), from the repo files.
+- **Golden reproduced by Xano:** exactly the pinned canonical string and **`b15b16c5…15c4`**.
+- **Stored versions:** `ops/audit_rates` after the hash push: 38 checked, 35 verify, the same 3 old map-200 mismatches. Unchanged.
+- **Action map unchanged:** map 358's snapshot has no `knowledge_text` (stage and cell briefs only, as before).
+- **Knowledge map (throwaway 378, deleted after):** `knowledge_text` held every word in map order: s1 Description, s1 "Done when" (a row BRIEF-1 skips), s2 goal as `_goal`, s2 multi-line Description. The server and `versionHash.ts` hash that real snapshot identically: `75ac52e1…c3b7`.
+- **Not tested live:** the "display checkbox ignored" case (needs a `journey_lens_brief` row; covered by the source test, which proves the block never reads the hide lists), and Publish version over real HTTP.
+- **Cleanup:** map 378 deleted; `journey_map_kind` back to 0 rows.
+
+### Story 03 — written and tested locally (2026-11-26, Opus 5.5)
 
 - **Built on top of BRIEF-1 story 03 (pushed the same day, 80e5bfb).** For a knowledge map only, `pub/build_map_snapshot` adds `knowledge_text`: each stage goal (`lens_key` "_goal"), then every row's text, in map order, **ignoring the brief's display checkboxes** (a sign-off freezes what was signed). Present only when non-empty, no schema bump, so every action snapshot and hash is unchanged. `pub/canonical_hash` and `versionHash.ts` add one `ktext|stage|row|text` line per entry, after the brief lines.
 - **Tests first:** `src/mapkind/knowledgeText.test.ts`, 6 tests; new golden `version-hash-golden-knowledge.json`, hash **`b15b16c5…15c4`** (the hand-written canonical string matched the TypeScript on the first run). `npm test` **1242 of 1242**. `tsc`: two errors, both in DASH-1's unfinished `src/dashboard/dashboardView.test.ts` (another session's work), none in this story.
