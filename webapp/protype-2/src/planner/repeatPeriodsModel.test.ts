@@ -93,7 +93,7 @@ test('T-REPEAT-06-4: a failure on period 3 keeps 1 and 2, reports 3, and does no
   assert.ok(out[2].message?.includes('E-REPEAT-006'));
   assert.equal(out[2].workspace_id, undefined, 'a failed period leaves no plan to link to');
   const counts = outcomeCounts(out);
-  assert.deepEqual(counts, {created: 2, skipped: 0, failed: 1, notAttempted: 1});
+  assert.deepEqual(counts, {created: 2, skipped: 0, blocked: 0, failed: 1, notAttempted: 1});
   assert.ok(outcomeLine(out[3]).includes('not tried'));
 });
 
@@ -122,4 +122,28 @@ test('T-REPEAT-06-5: "repeated from" and "repeated to" wording, including a sour
     repeatedToLine({workspace_id: 9, name: 'Week 13', start_date: '2027-04-12', end_date: '2027-04-16', needs_review: 0}),
     'Week 13 · 2027-04-12 to 2027-04-16',
   );
+});
+
+// AIREQ-1 story 04c: a period the server says cannot be made is not sent, is named with the server's reason,
+// and never stops the periods after it.
+test('UT-AIREQ-04C-01: a blocked period is not requested, says why, and the others are still made', async () => {
+  const asked: number[] = [];
+  const create = async (p: RepeatPeriod) => {
+    asked.push(p.n);
+    return {outcome: 'created' as const, workspace_id: 100 + p.n, existing_workspace_id: 0};
+  };
+  const blocked = period(2, {possible: false, reject_code: 'E-REPEAT-011', reject_msg: 'It overlaps Copy A. (E-REPEAT-011)'});
+  const out = await runPeriods([period(1), blocked, period(3)], create);
+  assert.deepEqual(asked, [1, 3], 'the blocked period was never sent');
+  assert.deepEqual(out.map(o => o.status), ['created', 'blocked', 'created']);
+  assert.match(outcomeLine(out[1]), /not made: It overlaps Copy A\./);
+  assert.ok(!/E-REPEAT/.test(outcomeLine(out[1])), 'the code is not shown to the person');
+  assert.equal(outcomeCounts(out).blocked, 1);
+});
+
+test('UT-AIREQ-04C-02: an older server answer (no "possible" field) behaves exactly as before', async () => {
+  const create = async (p: RepeatPeriod) => ({outcome: 'created' as const, workspace_id: 100 + p.n, existing_workspace_id: 0});
+  const out = await runPeriods([period(1), period(2)], create);
+  assert.deepEqual(out.map(o => o.status), ['created', 'created']);
+  assert.equal(outcomeCounts(out).blocked, 0);
 });

@@ -646,8 +646,8 @@
   "E-REPEAT-011": {
     "code": "E-REPEAT-011",
     "feature": "REPEAT-1",
-    "user_message": "This plan was already repeated to dates that overlap these. Pick a start date after that copy ends, or archive it first.",
-    "what_happened": "A repeat was refused because another copy of the same plan, still in use, already covers some of the same days. Nothing was made.",
+    "user_message": "Another copy of this plan already covers dates that overlap these. Pick a start date after that copy ends, or archive it first.",
+    "what_happened": "A repeat was refused because another plan in the same chain of repeats (a copy, or a copy of a copy), still in use, already covers some of the same days. Nothing was made.",
     "likely_cause": "The plan was repeated before with a different start date, and the new dates run into that copy.",
     "owner": "user",
     "severity": "info",

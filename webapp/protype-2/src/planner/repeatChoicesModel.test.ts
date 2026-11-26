@@ -160,7 +160,7 @@ test('UT-AIREQ-04B-02: the sibling and archived checks live in the shared functi
   const sib = read('functions/repeat/sibling_overlap.xs');
   assert.match(sib, /E-REPEAT-011/);
   assert.match(sib, /is_archived == false/, 'an archived copy does not block');
-  assert.match(sib, /new_start_date != /, 'the exact same start date stays the "already repeated" answer (E-REPEAT-005)');
+  assert.match(sib, /new_start_date == \$input\.new_start/, 'the exact same start date stays the "already repeated" answer (E-REPEAT-005)');
   assert.ok(!/db\.(add|patch|edit|del)\b/.test(sib), 'it only reads');
   const tool = read('ai/tool/plan_repeat.xs');
   assert.ok(!/E-REPEAT-01[1235]/.test(tool), 'the tool holds no copy of the rules');
@@ -183,4 +183,22 @@ test('UT-AIREQ-04B-04: an empty repeat (people and jobs both left out) is allowe
   assert.match(read('functions/repeat/create_plan.xs'), /\$plan\.warnings/, 'the copy passes them on');
   const tool = read('ai/tool/plan_repeat.xs');
   assert.match(tool, /\$preview\.warnings/, 'the AI reads the warning out');
+});
+
+// AIREQ-1 story 04c: the overlap rule covers the whole chain of repeats (a copy of a copy), not only the
+// direct copies of the plan being repeated.
+test('UT-AIREQ-04C-03: the overlap rule walks the whole repeat chain, bounded, and only reads', () => {
+  const sib = read('functions/repeat/sibling_overlap.xs');
+  assert.match(sib, /new_workspace_id == \$cur/, 'it walks UP to the plan the chain started from');
+  assert.match(sib, /source_workspace_id in \$frontier/, 'it walks DOWN to every copy of every copy');
+  assert.equal((sib.match(/while \(/g) ?? []).length, 2, 'two bounded walks');
+  assert.match(sib, /\$hops < 20/);
+  assert.match(sib, /\$depth < 20/);
+  assert.match(sib, /is_archived == false/);
+  assert.match(sib, /id != \$input\.workspace_id/, 'the plan being repeated is the overlap rule of its own (E-REPEAT-003)');
+  assert.match(sib, /id != \$same_id/, 'the copy for this exact start date stays "already repeated"');
+  assert.ok(!/db\.(add|patch|edit|del)\b/.test(sib), 'it only reads');
+  // no conditional block inside a loop (CLAUDE.md: its writes can be silently lost)
+  const loops = sib.split(/while \(|foreach \(/).slice(1).map(x => x.slice(0, x.indexOf('\n    }\n')));
+  for (const body of loops) assert.ok(!/conditional \{/.test(body), 'no conditional inside a loop');
 });

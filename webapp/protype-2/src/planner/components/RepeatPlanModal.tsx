@@ -338,13 +338,13 @@ export function RepeatPlanModal({isOpen, workspaceId, onClose, onPlansChanged, o
               <h3 className="text-xs font-semibold text-neutral-900 mb-1.5">
                 {(() => {
                   const c = outcomeCounts(outcomes);
-                  return `${c.created} made${c.skipped > 0 ? `, ${c.skipped} already there` : ''}${c.failed > 0 ? `, ${c.failed} failed` : ''}${c.notAttempted > 0 ? `, ${c.notAttempted} not tried` : ''}`;
+                  return `${c.created} made${c.skipped > 0 ? `, ${c.skipped} already there` : ''}${c.blocked > 0 ? `, ${c.blocked} not possible` : ''}${c.failed > 0 ? `, ${c.failed} failed` : ''}${c.notAttempted > 0 ? `, ${c.notAttempted} not tried` : ''}`;
                 })()}
               </h3>
               <ul className="flex flex-col gap-1 text-xs text-neutral-800">
                 {outcomes.map(o => (
                   <li key={o.n} className="flex items-start gap-2 min-w-0">
-                    <span className={`min-w-0 break-words ${o.status === 'failed' ? 'text-red-700' : ''}`}>{outcomeLine(o)}</span>
+                    <span className={`min-w-0 break-words ${o.status === 'failed' ? 'text-red-700' : o.status === 'blocked' ? 'text-amber-700' : ''}`}>{outcomeLine(o)}</span>
                     {o.workspace_id && onOpenPlan && (
                       <button
                         type="button"

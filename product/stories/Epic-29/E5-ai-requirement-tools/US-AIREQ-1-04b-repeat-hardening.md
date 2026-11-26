@@ -163,3 +163,52 @@ Step 0, before anything: probe today's behaviour live on test account 13 with `r
 - The tool itself (`ai/tool/publish_map.xs`) still exists and is still `ceiling` for AI members; nothing calls it from the MCP server or either copilot.
 - **Effect to know about:** an outside assistant can no longer finish the clone, edit, compare loop by itself; it must ask a person to publish the clone first.
 - **Not verified:** that a connected outside assistant's tool list has dropped it (clients cache the list until they reconnect).
+
+---
+
+## 04c — follow-ups the founder approved (2026-11-26)
+
+Five decisions were put to the founder, each with a pick; all five picks were approved.
+
+| # | Decision | Outcome |
+|---|---|---|
+| 1 | Close the repeat-of-a-repeat gap | 🔧 Written and unit-tested; **not pushed** (waiting for the OK) |
+| 2 | Show blocked periods on the several-periods screen | 🔧 Written and unit-tested; **not deployed** (frontend build + push, waiting for the OK) |
+| 3 | Check the tool's own words live | ✅ Done through the real outside door, 17 of 17 |
+| 4 | `create_workspace` on the MCP server | Left as it is (it makes a draft space; the build flow starts with it) |
+| 5 | Repeat codes in the server-side catalog | Later, in its own small story |
+
+### 1. The overlap rule covers the whole chain
+
+- **Before:** `repeat/sibling_overlap` saw only the DIRECT copies of the plan being repeated. A → B → C: repeating A onto C's dates was allowed, because C is a copy of B, not of A.
+- **Now:** it walks UP from the plan being repeated to the plan the chain started from, then DOWN to every copy and every copy of a copy, and refuses a window that shares a day with any of them that still exists and is not archived. Still E-REPEAT-011, still naming the plan it lands on.
+- **Never counted:** the plan being repeated (E-REPEAT-003 covers it) and the copy for the exact same start date (E-REPEAT-005, "already repeated").
+- **Bounded:** each walk stops after 20 steps, so a broken link cannot loop for ever. No conditional inside a loop.
+- **Known limit:** two plans that were never linked by a repeat (made by hand for the same weeks) are not compared. That is a different rule ("no two plans may share dates") and was not asked for.
+- Test: UT-AIREQ-04C-03.
+
+### 2. The screen names a period that cannot be made
+
+- `runPeriods` no longer sends a period the server marked `possible: false`. It is listed as "not made: <the server's reason>" in amber, counted as "not possible", and the periods after it are still made. Before, it was sent, refused, and everything after it was abandoned as "not tried".
+- An older server answer with no `possible` field behaves exactly as before.
+- Tests: UT-AIREQ-04C-01, -02. T-REPEAT-06-4 updated for the new `blocked` count (always 0 there).
+- **Not checked in a browser.**
+
+### 3. The tool through the real outside door
+
+`tests/aireq04b_door_probe.py`, signed in as the test person usr2-q (account 13, business 47) with a one-time magic link, previews only (nothing written), source plan 102 picked from `plan_list`. **17 of 17 passed:**
+
+- the door lists `plan_repeat` with the three choices, still lists `check_publish_ready`, and **no longer lists `publish_map`**;
+- no choices: a plain preview, `choices` all false, no "By your choice", no warning;
+- `skip_assignments`: "By your choice the scheduled assignments are left out.", 0 slots and 0 days, people and jobs unchanged;
+- `skip_people`: "By your choice the people are left out (so no assignments either).", and the settled choice shows assignments off;
+- `skip_jobs`: "By your choice the jobs are left out.";
+- people and jobs both: "Warning: The new plan will be empty …", still only a preview;
+- a start before the source → E-REPEAT-012; a start in 2099 → E-REPEAT-015;
+- two periods: each carries `possible`.
+
+Notes: this replaced the copilot chat that was proposed. It tests the same tool and the same words with no AI call, and through the door an outside assistant really uses. What it does not test is whether the copilot's own prompt makes it SET a choice when an owner asks in words. The first run hit plan 47, which is not in business 47, and was refused with E-COP-038: the tenancy rule doing its job. One call ended early in transport (IncompleteRead); the probe now retries a preview up to three times.
+
+### Repo
+
+`npm test`: **1236 pass, 0 fail**. `tsc`: clean.

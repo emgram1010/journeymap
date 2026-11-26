@@ -17,6 +17,10 @@ export interface RepeatPeriod {
   name: string;
   exists: boolean;
   existing_workspace_id: number;
+  /** AIREQ-1 story 04b/04c: false when the server says this period cannot be made. Absent on an older answer = possible. */
+  possible?: boolean;
+  reject_code?: string;
+  reject_msg?: string;
 }
 
 export type PeriodsCheck = {ok: true} | {ok: false; code: 'E-REPEAT-010'; message: string};
@@ -35,7 +39,7 @@ export interface CreateAnswer {
 
 export type CreateOne = (period: RepeatPeriod) => Promise<CreateAnswer>;
 
-export type PeriodStatus = 'created' | 'skipped' | 'failed' | 'not_attempted';
+export type PeriodStatus = 'created' | 'skipped' | 'blocked' | 'failed' | 'not_attempted';
 
 export interface PeriodOutcome {
   n: number;
@@ -47,6 +51,9 @@ export interface PeriodOutcome {
   message?: string;
 }
 
+/** The server ends its messages with the code in brackets; a person does not need it. */
+const stripCode = (msg: string): string => msg.replace(/\s*\(E-[A-Z0-9]+-\d+\)\s*$/, '').trim();
+
 const failureText = (err: unknown): string => {
   const msg = (err as {message?: unknown} | null)?.message;
   return typeof msg === 'string' && msg.trim() !== '' ? msg : "This period couldn't be made. Nothing was saved for it.";
@@ -54,7 +61,9 @@ const failureText = (err: unknown): string => {
 
 /**
  * Makes each period in order, one request each. A period that already exists is skipped without a
- * request. The first failure stops the run: the periods before it stay, it leaves nothing, and the
+ * request. A period the server says cannot be made (it would land on another copy, or its date is out
+ * of range) is not sent either: it is named with the server's reason and the run carries on.
+ * The first failure stops the run: the periods before it stay, it leaves nothing, and the
  * rest are reported as not tried.
  */
 export const runPeriods = async (periods: RepeatPeriod[], createOne: CreateOne): Promise<PeriodOutcome[]> => {
@@ -68,6 +77,10 @@ export const runPeriods = async (periods: RepeatPeriod[], createOne: CreateOne):
     }
     if (p.exists) {
       out.push({...base, status: 'skipped', workspace_id: p.existing_workspace_id});
+      continue;
+    }
+    if (p.possible === false) {
+      out.push({...base, status: 'blocked', message: stripCode(p.reject_msg ?? '')});
       continue;
     }
     try {
@@ -88,6 +101,7 @@ export const runPeriods = async (periods: RepeatPeriod[], createOne: CreateOne):
 export const outcomeCounts = (outcomes: PeriodOutcome[]) => ({
   created: outcomes.filter(o => o.status === 'created').length,
   skipped: outcomes.filter(o => o.status === 'skipped').length,
+  blocked: outcomes.filter(o => o.status === 'blocked').length,
   failed: outcomes.filter(o => o.status === 'failed').length,
   notAttempted: outcomes.filter(o => o.status === 'not_attempted').length,
 });
@@ -99,6 +113,8 @@ export const outcomeLine = (o: PeriodOutcome): string => {
       return `${o.name} · made`;
     case 'skipped':
       return `${o.name} · already made earlier, left as it is`;
+    case 'blocked':
+      return `${o.name} · not made: ${o.message || 'these dates are not available'}`;
     case 'failed':
       return `${o.name} · could not be made, nothing was saved for it${o.message ? `: ${o.message}` : ''}`;
     default:
