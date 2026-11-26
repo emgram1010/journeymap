@@ -172,7 +172,7 @@ Five decisions were put to the founder, each with a pick; all five picks were ap
 
 | # | Decision | Outcome |
 |---|---|---|
-| 1 | Close the repeat-of-a-repeat gap | 🔧 Written and unit-tested; **not pushed** (waiting for the OK) |
+| 1 | Close the repeat-of-a-repeat gap | ✅ Pushed live and tested live (see below) |
 | 2 | Show blocked periods on the several-periods screen | 🔧 Written and unit-tested; **not deployed** (frontend build + push, waiting for the OK) |
 | 3 | Check the tool's own words live | ✅ Done through the real outside door, 17 of 17 |
 | 4 | `create_workspace` on the MCP server | Left as it is (it makes a draft space; the build flow starts with it) |
@@ -212,3 +212,19 @@ Notes: this replaced the copilot chat that was proposed. It tests the same tool 
 ### Repo
 
 `npm test`: **1236 pass, 0 fail**. `tsc`: clean.
+
+### 1. Chain rule, live (2026-11-26, pushed with the founder's OK)
+
+`repeat/sibling_overlap` (id 552) updated. Live matched the repo before the push (this session created it). Test chain on account 13: plan 47 (11-15 to 11-28) → copy B (11-29 to 12-12) → copy of B, C (12-13 to 12-26).
+
+| Check | Result |
+|---|---|
+| Before any copy exists: plan 47 to 11-29 | ✅ allowed (no change for a plan with no copies) |
+| **The gap:** plan 47 onto C's dates (12-13) | ✅ refused, E-REPEAT-011, naming C. A real create was refused the same way |
+| B to 12-13, the date C was already made for | ✅ not a clash (it stays "already repeated") |
+| From the end of the chain, C to 12-27 | ✅ allowed |
+| From the end of the chain, a window on B's dates | ✅ refused, naming B (the walk UP works) |
+| Plan 47 to 11-29, the date B was made for | ✅ not a clash |
+| After both copies were deleted: plan 47 to 12-13 | ✅ allowed again |
+
+Both test plans deleted with `planner/delete_workspace_cascade`. Not tested: a chain deeper than three plans, and the 20-step bound.
