@@ -77,7 +77,8 @@ test('UT-REPEAT2-07: the choices are SKIP flags decided in one place, and people
     assert.match(read(f), /skip_people: \$input\.skip_people/, `${f} passes the choice on explicitly`);
   }
   assert.match(read('functions/repeat/plan_work.xs'), /skip_assignments/, 'the slot planner honours it');
-  assert.ok(!/skip_people|skip_jobs|skip_assignments/.test(read('ai/tool/plan_repeat.xs')), 'the AI tool cannot skip anything');
+  // AIREQ-1 story 04: the AI tool now passes the same three choices through (UT-AIREQ-05 in repeatAiTool.test.ts).
+  assert.match(read('ai/tool/plan_repeat.xs'), /skip_people: \$input\.skip_people/, 'the AI tool passes the choice on explicitly');
 });
 
 test('UT-REPEAT2-08: delete is an admin person, a no-history plan, one transaction, every table', () => {

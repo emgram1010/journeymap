@@ -6,7 +6,7 @@
 //   - it only reaches plans the AI member is allowed to work in (copilot/plan_in_business, the one rule: another plan answers exactly like one that does not exist).
 // An omitted optional input is read as empty, never as "yes": create is false unless the caller says true, so forgetting it can only ever preview.
 tool plan_repeat {
-  instructions = "Repeat a plan for the next period, as a DRAFT for a person to review. First PREVIEW (leave create false): it writes nothing and returns what would be copied and, in `message`, what would be LEFT OUT and why. Then, if the owner wants it, call again with create set to true and a start_date (YYYY-MM-DD) to make the new plan. workspace_id is the plan to repeat: find it with plan_list. start_date is the first day of the new plan; the new plan is as long as the old one. Leave start_date empty in a preview to see the day offered (the day after the old plan ends). In a preview you may also set periods (1 to 8) to list several consecutive periods with their dates and names; creating always makes ONE plan per call, so for the next period call again with that period's start_date (copy it from the list). Returns mode (preview, draft or exists), message (read it to the owner: it starts with what was left out when something was), left_out_lines, counts, workspace_id, name, start_date, end_date and periods. What the draft is: the same people, days, jobs (on each map's CURRENT published version) and scheduled slots, moved to the new dates; every copied slot is marked 'needs review'. It is only a DRAFT: you never publish it to live and you never clear a review mark; a person has to review it and press Publish to live. It does not give you access to the new plan."
+  instructions = "Repeat a plan for the next period, as a DRAFT for a person to review. First PREVIEW (leave create false): it writes nothing and returns what would be copied and, in `message`, what would be LEFT OUT and why. Then, if the owner wants it, call again with create set to true and a start_date (YYYY-MM-DD) to make the new plan. workspace_id is the plan to repeat: find it with plan_list. start_date is the first day of the new plan; the new plan is as long as the old one. Leave start_date empty in a preview to see the day offered (the day after the old plan ends). The owner may choose to leave things out, as the planner's screen allows: skip_people true leaves the people out (so no assignments either), skip_jobs true leaves the jobs out, skip_assignments true leaves the scheduled slots out. Set one only when the owner asks; leave all three out to copy everything. The message says what each choice left out. In a preview you may also set periods (1 to 8) to list several consecutive periods with their dates and names; creating always makes ONE plan per call, so for the next period call again with that period's start_date (copy it from the list). Returns mode (preview, draft or exists), message (read it to the owner: it starts with what was left out when something was), left_out_lines, counts, workspace_id, name, start_date, end_date and periods. What the draft is: the same people, days, jobs (on each map's CURRENT published version) and scheduled slots, moved to the new dates; every copied slot is marked 'needs review'. It is only a DRAFT: you never publish it to live and you never clear a review mark; a person has to review it and press Publish to live. It does not give you access to the new plan."
 
   input {
     int workspace_id filters=min:1 {
@@ -27,6 +27,18 @@ tool plan_repeat {
 
     json skip_job_ids? {
       description = "Optional. A JSON list of job ids not to repeat, e.g. [12, 15]."
+    }
+
+    bool skip_people? {
+      description = "Optional. True = do not carry the people into the new plan (their assignments go too). Leave out = copy them."
+    }
+
+    bool skip_jobs? {
+      description = "Optional. True = do not carry the jobs into the new plan. Leave out = copy them."
+    }
+
+    bool skip_assignments? {
+      description = "Optional. True = do not carry the scheduled slots (who does what, when). Leave out = copy them."
     }
 
     int approval_id? {
@@ -62,7 +74,7 @@ tool plan_repeat {
     }
 
     function.run "journey/tool_gate" {
-      input = {journey_map_id: 0, journey_architecture_id: $input.journey_architecture_id, ticket: $input.ticket, tool: "plan_repeat", kind: $gate_kind, act_type: $act_type, act_payload: {workspace_id: $input.workspace_id, start_date: $input.start_date, create: $input.create, periods: $input.periods, skip_job_ids: $input.skip_job_ids}, act_summary: $act_summary, act_approval_id: $input.approval_id}
+      input = {journey_map_id: 0, journey_architecture_id: $input.journey_architecture_id, ticket: $input.ticket, tool: "plan_repeat", kind: $gate_kind, act_type: $act_type, act_payload: {workspace_id: $input.workspace_id, start_date: $input.start_date, create: $input.create, periods: $input.periods, skip_job_ids: $input.skip_job_ids, skip_people: $input.skip_people, skip_jobs: $input.skip_jobs, skip_assignments: $input.skip_assignments}, act_summary: $act_summary, act_approval_id: $input.approval_id}
     } as $cop1_gate
 
     var $act_action_id {
@@ -107,6 +119,10 @@ tool plan_repeat {
 
     var $out_periods {
       value = []
+    }
+
+    var $out_choices {
+      value = {skip_people: false, skip_jobs: false, skip_assignments: false}
     }
 
     // An omitted list is empty, never null (an omitted optional input must never change the request).
@@ -190,7 +206,7 @@ tool plan_repeat {
 
     // What would a repeat do? The same function the screen's preview calls.
     function.run "repeat/preview" {
-      input = {account_id: $caller_account, workspace_id: $input.workspace_id, start_date: $input.start_date, skip_job_ids: $skip_ids}
+      input = {account_id: $caller_account, workspace_id: $input.workspace_id, start_date: $input.start_date, skip_job_ids: $skip_ids, skip_people: $input.skip_people, skip_jobs: $input.skip_jobs, skip_assignments: $input.skip_assignments}
     } as $preview
 
     conditional {
@@ -252,7 +268,7 @@ tool plan_repeat {
 
         // THE write: the same function the screen's Create button runs. One plan, all or nothing.
         function.run "repeat/create_plan" {
-          input = {account_id: $caller_account, user_id: $caller_user, workspace_id: $input.workspace_id, start_date: $input.start_date, name: $preview.offer.name, skip_job_ids: $skip_ids, correlation_id: "", test_fail_at: 0}
+          input = {account_id: $caller_account, user_id: $caller_user, workspace_id: $input.workspace_id, start_date: $input.start_date, name: $preview.offer.name, skip_job_ids: $skip_ids, skip_people: $input.skip_people, skip_jobs: $input.skip_jobs, skip_assignments: $input.skip_assignments, correlation_id: "", test_fail_at: 0}
         } as $made_row
 
         var.update $made {
@@ -307,6 +323,27 @@ tool plan_repeat {
       value = (($described.count > 0) ? ("Left out (" ~ ($described.count|to_text) ~ "): " ~ ($described.lines|join:" ") ~ " ") : "")
     }
 
+    // What the owner chose to leave out, in words (the choices as the repeat settled them: no people means no assignments).
+    var $ch_people {
+      value = (($preview.choices.skip_people == true) ? "By your choice the people are left out (so no assignments either). " : "")
+    }
+
+    var $ch_jobs {
+      value = (($preview.choices.skip_jobs == true) ? "By your choice the jobs are left out. " : "")
+    }
+
+    var $ch_assign {
+      value = ((($preview.choices.skip_assignments == true && $preview.choices.skip_people != true) ? "By your choice the scheduled assignments are left out. " : ""))
+    }
+
+    var $choice_note {
+      value = $ch_people ~ $ch_jobs ~ $ch_assign
+    }
+
+    var.update $out_choices {
+      value = $preview.choices
+    }
+
     // Preview with several periods: the list the owner can pick from.
     conditional {
       if ($creating == false && $input.periods != 0) {
@@ -352,7 +389,7 @@ tool plan_repeat {
         }
 
         var.update $out_message {
-          value = $lead ~ "Draft plan made: " ~ $made.name ~ " (" ~ $made.start_date ~ " to " ~ $made.end_date ~ "). It is only a DRAFT: nothing was published, and every copied slot is marked 'needs review'. A person must review it and press Publish to live. You cannot publish it or clear the review marks."
+          value = $lead ~ $choice_note ~ "Draft plan made: " ~ $made.name ~ " (" ~ $made.start_date ~ " to " ~ $made.end_date ~ "). It is only a DRAFT: nothing was published, and every copied slot is marked 'needs review'. A person must review it and press Publish to live. You cannot publish it or clear the review marks."
 
         // The manager of an AI member is on the record for what it made.
         db.query ai_member_profile {
@@ -426,7 +463,7 @@ tool plan_repeat {
         }
 
         var.update $out_message {
-          value = $lead ~ "Preview only: nothing was made. Repeating this plan would make " ~ $preview.offer.name ~ " (" ~ $preview.offer.start_date ~ " to " ~ $preview.offer.end_date ~ ") as a DRAFT for a person to review. To make it, call again with create set to true and start_date " ~ $preview.offer.start_date ~ "."
+          value = $lead ~ $choice_note ~ "Preview only: nothing was made. Repeating this plan would make " ~ $preview.offer.name ~ " (" ~ $preview.offer.start_date ~ " to " ~ $preview.offer.end_date ~ ") as a DRAFT for a person to review. To make it, call again with create set to true and start_date " ~ $preview.offer.start_date ~ "."
         }
       }
     }
@@ -457,6 +494,7 @@ tool plan_repeat {
     start_date      : $out_start
     end_date        : $out_end
     periods         : $out_periods
+    choices         : $out_choices
     is_draft        : ($out_mode == "draft")
     published       : false
   }

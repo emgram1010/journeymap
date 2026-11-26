@@ -69,3 +69,29 @@ test('UT-REPEAT-07-08: the answer leads with what was left out and says a person
   assert.match(src, /needs review/);
   assert.match(src, /published\s*:\s*false/);
 });
+
+test('UT-AIREQ-05: the tool takes skip_people, skip_jobs, skip_assignments and passes all three to preview and create; omitted means false', () => {
+  const src = tool();
+  for (const f of ['skip_people', 'skip_jobs', 'skip_assignments']) {
+    assert.match(src, new RegExp(`bool ${f}\?`), `${f} is an optional bool input`);
+    const flag = `${f}: $input.${f}`;
+    const calls = [...src.matchAll(/function\.run "repeat\/(preview|create_plan)" \{\s*input = \{[^\n]*\}/g)].map((m) => m[0]);
+    assert.equal(calls.length, 2, 'one preview call and one create call');
+    for (const c of calls) assert.ok(c.includes(flag), `${f} reaches ${c.slice(0, 40)}`);
+  }
+  // omitted = false: only an explicit true leaves something out (the screen's functions read an omitted bool as false)
+  for (const f of ['skip_people', 'skip_jobs', 'skip_assignments']) {
+    assert.ok(!new RegExp(`\$input\.${f}\s*(==|!=)\s*null`).test(src), `${f} is never tested against null`);
+  }
+  for (const fn of ['functions/repeat/preview.xs', 'functions/repeat/create_plan.xs']) {
+    assert.match(read(fn), /bool skip_assignments\?/, `${fn} already takes the choices`);
+  }
+  // the approval payload carries them, and the message names each choice
+  assert.match(src.match(/act_payload: \{[^}]*\}/)?.[0] ?? '', /skip_assignments: \$input\.skip_assignments/);
+  assert.match(src, /By your choice/);
+  assert.match(src, /choices\s*:\s*\$out_choices/);
+  // all three places that describe the tool agree
+  for (const f of ['ai/tool/plan_repeat.xs', 'ai/mcp_server/journey_map.xs', 'ai/agent/emgram_copilot.xs', 'ai/agent/emgram_copilot_strong.xs']) {
+    assert.match(read(f), /skip_assignments/, `${f} mentions the choices`);
+  }
+});

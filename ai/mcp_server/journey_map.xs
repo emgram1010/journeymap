@@ -66,6 +66,8 @@ mcp_server journey_map {
       that writes nothing and lists what would be copied and what would be LEFT OUT. Then call it with create
       true and a start_date to make ONE new DRAFT plan (call again for each further period). Every copied slot
       is marked "needs review"; a person reviews it and presses Publish to live. It never publishes.
+      Optional choices, as on the planner's screen: skip_people, skip_jobs, skip_assignments (true = leave that out;
+      leave them out to copy everything). The message says what each choice left out.
       Every planner call needs the business: pass journey_architecture_id (a business in your own account;
       the server refuses any other). They act as YOU, under your own permissions (you need the Planner).
       Everything is a DRAFT. No tool here publishes a plan to live: Publish to live is a button a person
