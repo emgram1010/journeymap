@@ -1,0 +1,103 @@
+# US-AIREQ-1-04b — A repeat refuses the dates and choices that make no sense
+
+**Epic:** AIREQ-1 · **Size:** S · **Model:** Opus 5.5 (date rules shared by the screen and the AI) · **Status:** 📋 Not built
+**Depends on:** 04 (live). **Found by:** a read-only review of the MCP server after story 04 (2026-11-26). Nothing here was probed live; story step 0 does that first.
+
+## Description
+
+`plan_repeat` and the planner's Repeat screen share one set of rules (`repeat/period_dates`, `repeat/build_plan`, `repeat/create_plan`). The review found the rules hold for the plan being copied, and stop there. Four gaps, all in the shared functions, so one fix covers the screen, the copilot and outside assistants:
+
+| # | Gap today | What it allows |
+|---|---|---|
+| 1 | The overlap rule (E-REPEAT-003) compares the new dates with the SOURCE plan only | A second repeat that starts one day after an earlier repeat of the same plan: two copies of the same work covering the same days. Only the exact same start date is caught (E-REPEAT-005). |
+| 2 | No limit on how far away the new plan is | A repeat that starts before the source plan (in the past), or any number of years ahead. |
+| 3 | No check that the source plan is still in use | Repeating an archived plan. |
+| 4 | `skip_people` and `skip_jobs` may both be true | A new plan with nothing in it, and no warning. |
+
+What already holds and does not change: every MCP tool passes `journey/tool_gate` once, every tool has a class in `aim/policy`, every plan tool checks the plan is in the business, the exact-date race is settled by a unique index, and a repeat never publishes.
+
+## User story
+
+**As** an owner, **I want** a repeat refused when its dates collide with a copy I already made, or are clearly a mistake, **so that** neither I nor an AI can fill my plan list with duplicates.
+
+## Decisions needed from the founder (each has a pick)
+
+| # | Question | Pick | Why |
+|---|---|---|---|
+| D-1 | Sibling overlap: refuse, or warn? | **Refuse** (new code E-REPEAT-011), naming the plan it collides with | A warning is easy for an AI to read past; a deleted or archived sibling does not count. |
+| D-2 | A start date before the source plan | **Refuse** (E-REPEAT-012) | "Repeat for the next period" never means backwards. |
+| D-3 | How far ahead | **At most 366 days after the source plan ends** (E-REPEAT-012, same code, different words) | Covers yearly plans; stops year-9999 typos. |
+| D-4 | Archived source | **Refuse** (E-REPEAT-013): "Restore this plan before repeating it." | Archive means "not in use"; restore is one click. |
+| D-5 | People and jobs both skipped | **Allow, with a warning in the answer** (reuse E-REPEAT-007's pattern) | An empty plan with the right dates and maps is a legitimate start; it must not be silent. |
+
+## Acceptance criteria
+
+```gherkin
+Scenario: a repeat that collides with an earlier repeat of the same plan
+  Given plan A was repeated to start 2027-01-01 for 14 days
+  When anyone previews or creates a repeat of A starting 2027-01-05
+  Then it is refused with E-REPEAT-011, naming the earlier copy
+  And the same answer comes from the screen, the copilot and an outside assistant
+
+Scenario: an earlier copy that was deleted or archived does not block
+  Given the earlier copy was deleted (or archived)
+  Then the repeat is allowed
+
+Scenario: backwards, or too far ahead
+  When the start date is before the source plan starts, or more than 366 days after it ends
+  Then it is refused with E-REPEAT-012 and words that say which
+
+Scenario: archived source
+  When the source plan is archived
+  Then preview and create are refused with E-REPEAT-013
+
+Scenario: nothing would be copied
+  When skip_people and skip_jobs are both true
+  Then the preview and the draft message say the new plan will be empty, and the answer carries a warning
+
+Scenario: nothing else changes
+  When none of the above applies
+  Then preview and create answer exactly as they do today (same counts, same names, same codes)
+
+Scenario: several periods
+  When a preview lists several periods and one collides or is out of range
+  Then that period is marked as not possible, with its reason; the others are unaffected
+```
+
+## Counter-measures (governance)
+
+- **One rule, one place.** Date limits go in `repeat/period_dates` (pure, already shared). The sibling check and the archived check go in `repeat/build_plan`, which the preview and the create both run. Nothing is added to `ai/tool/plan_repeat.xs` except passing the new warning into `message`.
+- **Sibling check reads `plan_repeat` (table 181)** joined to the copies that still exist and are not archived. Constrain the query; do not skip rows with an `if` inside a loop (CLAUDE.md).
+- **Refusals are returned, not thrown** (`reject_code` / `reject_msg`), like E-REPEAT-002/003, so each caller logs its own rejected event.
+- **Error catalog:** E-REPEAT-011, 012, 013 added to `functions/ops/error_catalog.xs` and `webapp/protype-2/src/ops/errorCatalog.json` (008 and 009 are unused; check before choosing numbers).
+- **Events:** a refusal logs `plan.repeat_preview` / `plan.repeat` with outcome `rejected` and the new code; the empty-plan warning logs severity `warning`.
+- **The race stays with the unique index.** The sibling check is a read, so two overlapping requests at the same instant can both pass it; that is accepted and written down, not papered over with a transaction (CLAUDE.md: a transaction does not serialize).
+- **No table change.** If the sibling query needs an index on `plan_repeat.source_workspace_id` alone, the existing unique index already leads with it.
+- **Ask before pushing:** `repeat/period_dates`, `repeat/build_plan`, `repeat/create_plan`, `repeat/list_periods`, `ops/error_catalog`, tool 202. Drift-check each against live first.
+
+## Tests (written before the code)
+
+Step 0, before anything: probe today's behaviour live on test account 13 with `repeat/preview` (read-only) for gaps 1 to 4, and record what really happens. A gap that turns out to be closed already is struck from this story.
+
+| ID | What | How |
+|---|---|---|
+| UT-AIREQ-04B-01 | `period_dates`: before the source, and 367 days ahead, are refused; 366 days is allowed; today's cases unchanged | unit (TypeScript twin, same table of cases) + live function |
+| UT-AIREQ-04B-02 | the sibling and archived checks live in `build_plan`, not in the tool or the endpoint | source test |
+| UT-AIREQ-04B-03 | new codes are in both catalogs | source test |
+| T-AIREQ-04B-1 | sibling overlap refused; deleted and archived siblings do not block | live, account 13, fixtures made and deleted |
+| T-AIREQ-04B-2 | archived source refused; restored source allowed | live |
+| T-AIREQ-04B-3 | both skips: warning in preview and in the draft | live |
+| T-AIREQ-04B-4 | several periods: one bad period does not spoil the rest | live |
+| T-AIREQ-04B-5 | no change: plan 47's preview counts equal the ones recorded in story 04 | live |
+| Existing | `npm test`, `tsc`, the REPEAT-1 and REPEAT-2 suites | all green |
+
+## Out of scope (the founder's call, listed so they are not lost)
+
+- **`publish_map` is on the MCP server.** A signed-in person's outside assistant can Publish version, while the same server's instructions say "a person presses Publish version". AI members are already blocked (`ceiling`). Options: leave it; take it off the MCP; or keep it and make it wait for approval. Needs its own decision.
+- **`create_workspace` on the MCP** is in the same position (`ceiling` for AI members, open to a person's assistant).
+- **A preview is a read with no cap** and takes about 3 seconds. Not a problem at today's volumes; a rate limit is a GOV-1-shaped item.
+- **`skip_job_ids` is free-form JSON on the tool** and an `int[]` in the function. Junk is expected to be refused by the function; not verified.
+
+## Test Results
+
+Not built.
