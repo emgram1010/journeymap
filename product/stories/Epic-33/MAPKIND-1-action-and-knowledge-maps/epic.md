@@ -122,6 +122,8 @@ either: it is any map with submaps, which `parent_map_id` already records.
 4. **Default for a new map.** *Pick:* action, the same as today, so nothing changes until someone chooses. Alternative: ask on create.
 5. **Does publishing an action map create a plan?** *Pick:* no. Publishing makes it **available** to plans; a person still creates the plan and adds jobs (PRD D-31). Alternative: publish also drafts an empty plan.
 
+6. **The older COP-4 label (insight / runnable).** *Found 2026-11-27 (my miss in story 00).* `copilot_map_profile.kind` already labels a map "insight" (read) or "runnable" (plan and run), written by the copilot's `label_map` tool and shown in "What the copilot knows". *Pick:* **Action / Knowledge is the real kind (it is enforced); the old label stops being a separate choice.** insight = Knowledge, runnable = Action, read from `journey_map_kind` (no row = Action); `label_map` keeps its other fields (made by, sources, research note, tested) and its `kind` input is retired or mapped onto `map/set_kind`. *Alternatives:* (a) keep both and let them disagree (confusing); (b) copy the old values across once, then retire the old column; (c) drop MAPKIND-1's table and enforce on the old label instead (needs a stricter table and a rework of stories 01–04). Nothing changes until the founder decides.
+
 ## 10. Test Results
 
 ### Story 00 — what is live (2026-11-26, read-only, partial)
@@ -130,6 +132,14 @@ either: it is any map with submaps, which `parent_map_id` already records.
 - **No map/kind function or table exists live.**
 - **`planner/assert_maps_publishable` (live id 125) and `planner_ops/accept_maps` (347):** same logic as the repo.
 - **Not yet checked:** live 550 / 552 / `journey/delete_map_cascade` against the repo (do just before pushing), and BRIEF-1's state on 201 / snapshot / hash (needed for stories 02 and 03).
+
+### Story 05 — server side pushed live (2026-11-27, founder's yes); app not built or pushed; screen test not run
+
+- **Pushed:** new endpoint **711** `GET journey_map/{id}/kind` (journey-map group; sits beside 709 PATCH, registered), and `journey/attachable_maps` (302).
+- **Picker, live:** before the push the list held **73** maps; after, **64**. Exactly the nine "How to use: …" maps (365–373) dropped out. Another session (TOOLMAP-1 story 03) had already marked those nine Knowledge through `map/set_kind` (table `journey_map_kind` now holds 9 rows, not 0), so the rule is already in use. Both planner doors (578 and 626) read this one function.
+- **Not tested over real HTTP:** endpoint 711 (needs a sign-in token). It is three already-tested pieces (`planner/resolve_actor`, a count, `map/kind_of`).
+- **⚠️ Overlap found, not caught in story 00:** the COP-4 map label `copilot_map_profile.kind` (table 153, tool `label_map`, endpoint 652, `get_business_memory`) already says "insight = knowledge/strategy to read; runnable = a process to plan and run from". Same idea as Action / Knowledge, different table and words, and it enforces nothing. Two kinds on one map can disagree. **Founder decision needed** (see section 9, decision 6).
+- **Still not live:** the app (build and push to Xano static hosting) and the screen test.
 
 ### Story 05 — written and tested locally (2026-11-27, Sonnet 5.5). NOT pushed, screen test not run.
 
