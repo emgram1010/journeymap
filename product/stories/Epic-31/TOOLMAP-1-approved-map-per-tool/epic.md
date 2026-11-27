@@ -151,7 +151,8 @@ one more check in front of them, never a replacement.
 - **Shape (founder approved the pilot):** six stages (When to use, Read first, Steps, What is refused, Stop and ask, Done when); rows Guidance, Tools this covers, and The AI (owner of every stage, with a task, a done-when and a 1-2 minute duration, which the checklist requires).
 - **Bound:** 42 of the 43 write tools in `ai_tool_map` (rows 7-48); the list is saved as `tool-map-bindings.json` for story 06. Check: a bound tool now answers not_published.
 - **Not bound:** `record_my_task_event` (decision 4 says it needs no map; the rule has no exemption yet, see "Gaps").
-- **Gaps found (decisions for the founder):** (1) an exemption list in `aim/tool_map_check` for `record_my_task_event`; (2) rule 3 (no AI writes into architecture 59) has no story: add it to story 05 before enforce.
+- **Gaps found, both decided by the founder (2026-11-26, accepted my picks):** (1) `aim/tool_map_check` gets a short exempt list; `record_my_task_event` is on it and answers `exempt` (ok). (2) Rule 3 (no AI writes into architecture 59) is built in story 05, before enforce.
 - **Tool text to fix later:** `link_map`'s own instructions still tell the AI to call publish_map; `build_journey_map` calls an endpoint with an empty path and may build nothing (map 366 tells the AI to check with get_map).
+- **Set to Knowledge (founder, 2026-11-27):** all nine are MAPKIND-1 "knowledge" maps (via `map/set_kind`, before any publish, because a map's kind locks at its first publish). `map/kind_of` reads knowledge for 365-373; maps 365 and 373 re-checked: still ready. A plan can never take them.
 - **Next:** the founder presses Publish version on each of the nine maps.
 
