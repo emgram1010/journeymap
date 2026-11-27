@@ -131,6 +131,14 @@ either: it is any map with submaps, which `parent_map_id` already records.
 - **`planner/assert_maps_publishable` (live id 125) and `planner_ops/accept_maps` (347):** same logic as the repo.
 - **Not yet checked:** live 550 / 552 / `journey/delete_map_cascade` against the repo (do just before pushing), and BRIEF-1's state on 201 / snapshot / hash (needed for stories 02 and 03).
 
+### Story 05 — written and tested locally (2026-11-27, Sonnet 5.5). NOT pushed, screen test not run.
+
+- **Server, written not pushed:** new `GET journey_map/{id}/kind` (answers `kind` and `locked`, account-scoped, via `map/kind_of`); `journey/attachable_maps` now leaves Knowledge maps out. That one function feeds both planner pickers (endpoint 578 and the planner group's 626), so no picker code changed.
+- **App:** `src/mapkind/kindModel.ts` (choices, locked message, publish note, the knowledge checklist inputs); `xano.ts` `getMapKind` / `setMapKind`; `App.tsx`: an Action / Knowledge choice in Settings (disabled once published, with "Clone this map to change its kind"), a Knowledge pill by the progress line, the light checklist for Knowledge maps (new reason "Write what this stage says", which opens the stage's Description cell), and a sign-off note on the Publish button. A refused change puts the choice back and shows the reason; a failed read behaves as Action.
+- **Tests first:** `src/mapkind/kindModel.test.ts`, 9 tests (failed before the code, pass after). `npm test` **1263 of 1263**; `tsc` clean except DASH-1's unfinished `src/dashboard/dashboardView.test.ts`.
+- **Screen test written, NOT run:** `e2e/map-kind.spec.ts` (5 tests; it stands in for the kind endpoints with `page.route`, so it needs no server push). The saved test sign-in (`e2e/.auth/state.json`, 2026-11-25) has expired: the run landed on the sign-in page. A fresh token needs the documented magic-link step (CLAUDE.md), which signs in as a user, so it waits for the founder's yes.
+- **Not live:** nothing is pushed, and the frontend is hosted on Xano static hosting, so it also needs a build and a push (ask first).
+
 ### Story 03 — pushed live and checked (2026-11-26, founder's yes)
 
 - **Pushed:** `pub/canonical_hash` (91), then `pub/build_map_snapshot` (92), from the repo files.

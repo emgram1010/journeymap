@@ -1247,6 +1247,26 @@ export const getMapReadiness = (journeyMapId: number) =>
   xanoRequest<MapReadinessResponse>(`/journey_map/${journeyMapId}/readiness`);
 
 /**
+ * MAPKIND-1 (US-MAPKIND-1-05) — what kind a map is ("action" or "knowledge") and whether that is now
+ * fixed (the map has a published version). No kind recorded means action.
+ */
+export interface MapKindResponse {
+  journey_map_id: number;
+  kind: 'action' | 'knowledge';
+  locked: boolean;
+}
+
+export const getMapKind = (journeyMapId: number) =>
+  xanoRequest<MapKindResponse>(`/journey_map/${journeyMapId}/kind`);
+
+/** Sets the kind of a map that has never been published. A published map is refused (E-MAPKIND-001). */
+export const setMapKind = (journeyMapId: number, kind: 'action' | 'knowledge') =>
+  xanoRequest<{journey_map_id: number; kind: 'action' | 'knowledge'; previous_kind: string; changed: boolean}>(
+    `/journey_map/${journeyMapId}/kind`,
+    {method: 'PATCH', body: {kind}},
+  );
+
+/**
  * Frozen version history for a map, newest first — plus, since GAP-FIX
  * W6, what is LIVE and whether the map has been edited since.
  *

@@ -1,4 +1,4 @@
-// The maps a plan in this person's ACCOUNT could attach. Extracted 2026-11-14 (USR-2) from endpoint 578 so the Planner can read it from its OWN API group: once the Intelligent Layer is gated, a Planner-only person would otherwise be refused the list they need to attach a map. One body, two doors (journey-map 578 and the planner group's copy) — never two copies of the rule. Logic is 578's, unchanged: archived and soft-deleted maps are dropped; a draft is returned with published_version_no null so the picker can say "publish it first".
+// The maps a plan in this person's ACCOUNT could attach. Extracted 2026-11-14 (USR-2) from endpoint 578 so the Planner can read it from its OWN API group: once the Intelligent Layer is gated, a Planner-only person would otherwise be refused the list they need to attach a map. One body, two doors (journey-map 578 and the planner group's copy) — never two copies of the rule. Logic is 578's, unchanged: archived and soft-deleted maps are dropped; a draft is returned with published_version_no null so the picker can say "publish it first". MAPKIND-1 (2026-11-26): knowledge maps are left out (only action maps can go in a plan).
 function "journey/attachable_maps" {
   input {
     int user_id filters=min:1
@@ -35,6 +35,67 @@ function "journey/attachable_maps" {
       each as $m {
         array.push $map_ids {
           value = $m.id
+        }
+      }
+    }
+
+    // MAPKIND-1 (US-MAPKIND-1-05) — a KNOWLEDGE map is read and signed off,
+    // never planned, so it is not offered here (the server refuses it anyway,
+    // E-PLAN-017). The kind comes from map/kind_of (the one rule; no row =
+    // action). Two passes (CLAUDE.md): first each map's answer becomes a
+    // field of a row, then the set is built from conditions on the loop item.
+    function.run "map/kind_of" {
+      input = {map_ids: $map_ids}
+    } as $kind_answer
+
+    var $kind_rows {
+      value = []
+    }
+
+    var $kind_key {
+      value = ""
+    }
+
+    var $kind_val {
+      value = ""
+    }
+
+    foreach ($map_ids) {
+      each as $kid {
+        var.update $kind_key {
+          value = $kid|to_text
+        }
+
+        var.update $kind_val {
+          value = (($kind_answer.kinds|get:$kind_key:null) ?? "action")
+        }
+
+        array.push $kind_rows {
+          value = {id: $kid, is_knowledge: ($kind_val == "knowledge")}
+        }
+      }
+    }
+
+    var $knowledge_set {
+      value = {}
+    }
+
+    var $ks_key {
+      value = ""
+    }
+
+    foreach ($kind_rows) {
+      each as $kr {
+        conditional {
+          if ($kr.is_knowledge == true) {
+            var.update $ks_key {
+              value = $kr.id|to_text
+            }
+
+            var.update $knowledge_set {
+              value = $knowledge_set|set:$ks_key:1
+            }
+          }
         }
       }
     }
@@ -91,6 +152,10 @@ function "journey/attachable_maps" {
       value = null
     }
 
+    var $is_knowledge {
+      value = null
+    }
+
     foreach ($maps) {
       each as $m2 {
         var.update $key {
@@ -112,8 +177,12 @@ function "journey/attachable_maps" {
           value = $deleted.set|get:$key:null
         }
 
+        var.update $is_knowledge {
+          value = $knowledge_set|get:$key:null
+        }
+
         conditional {
-          if ($is_deleted == null) {
+          if ($is_deleted == null && $is_knowledge == null) {
             array.push $results {
               value = {
                 map_id              : $m2.id

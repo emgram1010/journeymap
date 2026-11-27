@@ -106,12 +106,15 @@ import {
   listJourneyStageOwners,
   publishMapVersion,
   getMapReadiness,
+  getMapKind,
+  setMapKind as saveMapKind,
   listMapVersions,
   type MapVersionsResponse,
   type GateFailure,
 } from './xano';
 import {doesPlannedWork} from './stageOwnerModel';
-import {computeMapReadiness, type ReadinessLensInput, type ReadinessStageInput, type ReadinessCellInput} from './readiness';
+import {computeMapReadiness, computeKnowledgeReadiness, type ReadinessLensInput, type ReadinessStageInput, type ReadinessCellInput} from './readiness';
+import {KIND_CHOICES, KIND_LOCKED_MESSAGE, knowledgeStagesFromMap, normalizeKind, publishNote, type MapKind} from './mapkind/kindModel';
 import {LINK_TYPE_HELP, stageExceptionTargets, type LiveCellLink} from './exceptions/exceptionLinks';
 import type {CellLinkInfo} from './journeyMatrixTabulatorHelpers';
 import {listItemTypes} from './catalog/catalogApi';
@@ -487,6 +490,8 @@ const READINESS_REASON_COPY: Record<string, string> = {
   NO_TASK: "Owner's cell is missing a task",
   NO_DURATION: "Owner's cell is missing a duration",
   PARTIAL_WORK_CELL: 'A work cell is half-filled — needs both a task and a duration',
+  // MAPKIND-1 (US-MAPKIND-1-05) — knowledge maps only.
+  STAGE_HAS_NO_TEXT: 'Write what this stage says',
 };
 
 export default function App({ journeyMapId }: { journeyMapId?: number }) {
@@ -608,6 +613,9 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
   const [publishStubMessage, setPublishStubMessage] = useState<string | null>(null);
   const [isPublishing, setIsPublishing] = useState(false);
   const [serverBlockers, setServerBlockers] = useState<GateFailure[] | null>(null);
+  // ── MAPKIND-1 (US-MAPKIND-1-05): Action or Knowledge, and whether it is fixed (published) ──
+  const [mapKindInfo, setMapKindInfo] = useState<{kind: MapKind; locked: boolean}>({kind: 'action', locked: false});
+  const [kindError, setKindError] = useState<string | null>(null);
   // ── GAP-FIX W6: what's live, and has it changed since? ──
   const [versionInfo, setVersionInfo] = useState<MapVersionsResponse | null>(null);
   const [isLoadingVersions, setIsLoadingVersions] = useState(false);
@@ -750,6 +758,41 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
     };
   }, [journeyMapRecord?.id]);
 
+  // MAPKIND-1 (US-MAPKIND-1-05) — read the map's kind. A map with no kind row is an
+  // action map, and a failed read must never block the map, so both fall back to action.
+  useEffect(() => {
+    setKindError(null);
+    if (!journeyMapRecord?.id) {
+      setMapKindInfo({kind: 'action', locked: false});
+      return;
+    }
+    let cancelled = false;
+    getMapKind(journeyMapRecord.id)
+      .then((r) => {
+        if (!cancelled) setMapKindInfo({kind: normalizeKind(r.kind), locked: r.locked === true});
+      })
+      .catch(() => {
+        if (!cancelled) setMapKindInfo({kind: 'action', locked: false});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [journeyMapRecord?.id]);
+
+  const handleChooseKind = useCallback(
+    (next: MapKind) => {
+      if (!journeyMapRecord?.id || mapKindInfo.locked || next === mapKindInfo.kind) return;
+      const previous = mapKindInfo;
+      setKindError(null);
+      setMapKindInfo({...previous, kind: next}); // show the choice at once; undone below if the server refuses
+      void saveMapKind(journeyMapRecord.id, next).catch((error) => {
+        setMapKindInfo(previous);
+        setKindError(getErrorMessage(error, 'Unable to change the kind of this map.'));
+      });
+    },
+    [journeyMapRecord?.id, mapKindInfo],
+  );
+
   // AUTH-1 — hydrate each stage's real owner_lens_id. journey_stage has no such
   // column (STAGE-1's side-table workaround — see journey_stage_owner), so the
   // bundle's plain stage list never carries it; this is a separate fetch for
@@ -823,6 +866,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
           : 'Published. (The publish gate is off for this account, so no version was frozen.)',
       );
       setJourneyMapRecord((current) => (current ? {...current, status: 'active'} : current));
+      setMapKindInfo((current) => ({...current, locked: true})); // MAPKIND-1: the kind is fixed from the first publish
       void refreshVersionInfo(journeyMapRecord.id); // GAP-FIX W6: the badge has to move the moment the version does
     } catch (error) {
       // A gate refusal is a 400 with E-PUB-001; re-read the server's own
@@ -1216,6 +1260,11 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
   // title, stages, lenses, or cells change. Feeds the ready marks, progress
   // line, checklist, and (eventually, PUB-1) the publish gate.
   const mapReadiness = useMemo(() => {
+    // MAPKIND-1 (US-MAPKIND-1-05) — a knowledge map is read and signed off, never planned, so its
+    // checklist is the light one (name, stages, written text). Twin of the server gate's knowledge branch.
+    if (mapKindInfo.kind === 'knowledge') {
+      return computeKnowledgeReadiness({workTypeName: journeyMapRecord?.title ?? null}, knowledgeStagesFromMap(stages, cells));
+    }
     const readinessLenses: ReadinessLensInput[] = lenses.map((lens) => ({
       key: lens.key ?? lens.id,
       actorType: lens.actorType ?? null,
@@ -1253,7 +1302,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
 
     return computeMapReadiness({workTypeName: journeyMapRecord?.title ?? null}, readinessStages, readinessLenses, cellsByStage);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [journeyMapRecord?.title, stages, lenses, cells]);
+  }, [journeyMapRecord?.title, stages, lenses, cells, mapKindInfo.kind]);
 
   // stage.key/id → ready, for the matrix's per-stage ready marks.
   const stageReadinessMap = useMemo(
@@ -2524,6 +2573,15 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                       {mapReadiness.mapReasons.includes('NO_WORK_TYPE_NAME') && <span className="text-amber-600">· untitled</span>}
                     </button>
                   )}
+                  {mapKindInfo.kind === 'knowledge' && (
+                    <span
+                      data-testid="map-kind-pill"
+                      title="A knowledge map is read and signed off. It can't go in a plan."
+                      className="rounded border border-violet-200 bg-violet-50 px-2 py-1 text-[11px] font-semibold text-violet-700"
+                    >
+                      Knowledge
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -2620,7 +2678,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                       onClick={() => void handlePublishVersion()}
                       title={
                         mapReadiness.ready
-                          ? 'Freeze this map as a version'
+                          ? publishNote(mapKindInfo.kind) ?? 'Freeze this map as a version'
                           : `${mapReadiness.total - mapReadiness.readyCount} stage${mapReadiness.total - mapReadiness.readyCount === 1 ? '' : 's'} not ready`
                       }
                       className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-[11px] font-semibold transition-colors border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-100 disabled:text-zinc-400"
@@ -2727,6 +2785,37 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                           )}
                         </div>
                       ))}
+                      {/* MAPKIND-1 (US-MAPKIND-1-05) — Action or Knowledge. Fixed once the map is published. */}
+                      <div className="border-t border-zinc-100 pt-4" data-testid="map-kind-choice">
+                        <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block mb-1">Map kind</label>
+                        <div className="space-y-1.5">
+                          {KIND_CHOICES.map((choice) => (
+                            <label
+                              key={choice.value}
+                              className={`flex items-start gap-2 rounded border p-2 text-xs ${
+                                mapKindInfo.kind === choice.value ? 'border-zinc-400 bg-zinc-50' : 'border-zinc-200'
+                              } ${mapKindInfo.locked || !journeyMapRecord ? 'opacity-60' : 'cursor-pointer hover:bg-zinc-50'}`}
+                            >
+                              <input
+                                type="radio"
+                                name="map-kind"
+                                value={choice.value}
+                                checked={mapKindInfo.kind === choice.value}
+                                disabled={mapKindInfo.locked || !journeyMapRecord}
+                                onChange={() => handleChooseKind(choice.value)}
+                                className="mt-0.5"
+                              />
+                              <span>
+                                <span className="font-semibold text-zinc-800">{choice.label}</span>
+                                <span className="block text-[11px] text-zinc-500">{choice.help}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                        {mapKindInfo.locked && <p className="mt-1.5 text-[11px] text-zinc-500">{KIND_LOCKED_MESSAGE}</p>}
+                        {kindError && <p className="mt-1.5 text-[11px] text-red-600">{kindError}</p>}
+                      </div>
+
                       {/* Map Level selector (LA-4 / TL-4) */}
                       <div className="border-t border-zinc-100 pt-4">
                         <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block mb-1">Map Level</label>
@@ -2920,6 +3009,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                       {mapReadiness.perStage.filter((s) => !s.ready).length === 0 ? (
                         <div className="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-3 py-2">
                           Everything required is filled in.
+                          {publishNote(mapKindInfo.kind) && <span className="block mt-1 text-emerald-800">{publishNote(mapKindInfo.kind)}</span>}
                         </div>
                       ) : (
                         mapReadiness.perStage
@@ -2942,6 +3032,11 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                                     handleEditStageOpen(stage.id);
                                   } else if (ownerCell) {
                                     handleSelectCell(ownerCell.id);
+                                  } else if (stageResult.reasons.includes('STAGE_HAS_NO_TEXT')) {
+                                    // MAPKIND-1: a knowledge stage with nothing written — open its Description cell.
+                                    const descLens = lenses.find((l) => (l.key ?? l.id) === 'description');
+                                    const descCell = descLens ? cells.find((c) => c.stageId === stage.id && c.lensId === descLens.id) : undefined;
+                                    if (descCell) handleSelectCell(descCell.id);
                                   }
                                 }}
                                 className="w-full text-left p-3 rounded border border-zinc-200 hover:bg-zinc-50 transition-colors"
