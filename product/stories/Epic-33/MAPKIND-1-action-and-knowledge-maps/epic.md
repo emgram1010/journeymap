@@ -133,7 +133,17 @@ either: it is any map with submaps, which `parent_map_id` already records.
 - **`planner/assert_maps_publishable` (live id 125) and `planner_ops/accept_maps` (347):** same logic as the repo.
 - **Not yet checked:** live 550 / 552 / `journey/delete_map_cascade` against the repo (do just before pushing), and BRIEF-1's state on 201 / snapshot / hash (needed for stories 02 and 03).
 
-### Decision 6 — one kind; the old insight / runnable label retired (2026-11-27, Sonnet 5.5). Written and tested locally, NOT pushed.
+### Decision 6 — pushed live and checked (2026-11-27, founder's yes)
+
+- **Pushed:** new function `map/kind_word` (561); tools `label_map` (165) and `get_business_memory` (164); endpoints 652 and 648; agents "Emgram Copilot" (40) and "Emgram Copilot Strong" (43). The strong agent's generator (`scripts/gen_strong_copilot.py`) was run first: its output is identical to the edited file. Live 165, 164, 648, 652 and 40 were compared with the repo first (same logic).
+- **`map/kind_word` live:** Insight → knowledge, runnable → action, action → action, empty → ok with no kind, "recipe" → not ok.
+- **Readers, live (a scratch function replayed the exact code over the 5 real label rows, then was deleted):** before the carry-over every label answered "action"; after it, map 258 answers "knowledge" and the other four "action". The old column is no longer read.
+- **Carry-over:** map 258 (old "insight", test account 13, never published) set to Knowledge through `map/set_kind` (as a system change: `set_by_user_id` 0). The four "runnable" maps need no row.
+- **Strong agent, live:** prompt says `kind "knowledge"`, model claude-opus-5-5, no `request_step_up` tool. (Xano added `canonical` and `temperature: 1` defaults itself, as it did for the standard agent.)
+- **Not tested over real HTTP:** endpoints 652 and 648, and the `label_map` tool through a real copilot chat (these need a sign-in or a run ticket). Their new pieces (`map/kind_word`, `map/set_kind`, `map/kind_of`, the row loop) were each run live.
+- **The app screens** (label editor and chips) still need a frontend build and push to Xano static hosting. Until then the live label editor still says Insight / Runnable, and sends those words, which the server still accepts.
+
+### Decision 6 — one kind; the old insight / runnable label retired (2026-11-27, Sonnet 5.5). Written and tested locally.
 
 - **What changed (additive; nothing dropped, no table touched):** new pure function `map/kind_word` (insight = knowledge, runnable = action, one copy of the mapping). The copilot tool `label_map` and the owner endpoint 652 (`copilot/map_label_set`) now send the kind through `map/set_kind`, before any label write (a refused change on a published map stops the whole label), and **never write** `copilot_map_profile.kind` again. The readers, endpoint 648 and tool `get_business_memory`, replace each label's `kind` with the real one from `map/kind_of`, so the old column is **never read**. The app's label editor offers Action / Knowledge and the chips say Action / Knowledge (old values still render as the new words). Both copilot prompts now say `kind "knowledge"`; the old words still work as aliases.
 - **Tests first:** `src/mapkind/oneKind.test.ts`, 9 tests (failed before the code); the old chip test updated to the new words. `npm test` **1272 of 1272**; `tsc` clean except DASH-1's unfinished dashboard test files.
