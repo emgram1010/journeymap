@@ -27,6 +27,7 @@ import {
 import {useAuth} from './AuthContext';
 import {canManageTeam} from './team/teamModel';
 import {mapLabelChips, profileByMap, safeSources, type MapProfile} from './copilot/copilotMemoryModel';
+import {legacyKindToKind} from './mapkind/kindModel';
 import ScenariosTab from './ScenariosTab';
 import {MapTagChips, TagFilterBar, useMapTags, type MapTagsState} from './tags/MapTags';
 import {filterByTag} from './tags/tagModel';
@@ -111,7 +112,7 @@ function MapLabels({mapId, profile, isAdmin, onSet}: {
         {isAdmin && !editing && (
           <button
             type="button"
-            onClick={() => {setKind(profile?.kind === 'runnable' ? 'runnable' : 'insight'); setTested(!!profile?.tested_since); setErr(null); setEditing(true);}}
+            onClick={() => {setKind(legacyKindToKind(profile?.kind) === 'knowledge' ? 'knowledge' : 'action'); setTested(!!profile?.tested_since); setErr(null); setEditing(true);}}
             className="text-[11px] text-zinc-500 hover:underline"
           >
             Label
@@ -134,8 +135,8 @@ function MapLabels({mapId, profile, isAdmin, onSet}: {
       {editing && (
         <div className="flex items-center gap-2 flex-wrap text-[11px]">
           <select aria-label="Map kind" value={kind} onChange={(e) => setKind(e.target.value)} className="border border-zinc-300 rounded px-1 py-0.5 bg-white">
-            <option value="insight">Insight</option>
-            <option value="runnable">Runnable</option>
+            <option value="action">Action</option>
+            <option value="knowledge">Knowledge</option>
           </select>
           <label className="inline-flex items-center gap-1">
             <input type="checkbox" checked={tested} onChange={(e) => setTested(e.target.checked)} /> Tested

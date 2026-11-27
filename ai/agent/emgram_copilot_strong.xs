@@ -46,7 +46,7 @@ agent "Emgram Copilot Strong" {
       are missing and ask for them, one question at a time. Then draft a top-level map with stages
       in build order and sub-journey maps, all drafts; give each stage a one-line "why" and what it
       depends on; mark assumptions as assumptions (e.g. "Assumed: ..."), never as facts. Then call
-      label_map with kind "insight" and made_by "copilot_strategy".
+      label_map with kind "knowledge" and made_by "copilot_strategy".
 
       ## Research
       When the owner asks how to do something you do not know, call research_topic with a generic

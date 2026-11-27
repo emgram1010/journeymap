@@ -41,6 +41,7 @@ import {
   writeLastBusiness,
 } from './copilotChatModel';
 import {NOTE_MAX, goalStatusLabel, noteProblem} from './copilotMemoryModel';
+import {legacyKindToKind} from '../mapkind/kindModel';
 import {runCountsLine, runStatusLabel, runTone, runWhen, runsHeadline} from './copilotRunModel';
 import {
   WORK_KINDS,
@@ -154,7 +155,7 @@ function MemorySection({businessId, isAdmin}: {businessId: number; isAdmin: bool
     void run(() => saveCopilotNote({journey_architecture_id: businessId, note_id: editId, note: editText.trim()}), () => setEditId(0));
   };
 
-  const labelled = (mem?.map_profiles ?? []).filter((p) => p.kind === 'insight' || p.kind === 'runnable').length;
+  const labelled = (mem?.map_profiles ?? []).filter((p) => legacyKindToKind(p.kind) !== null).length;
   const btn = 'rounded border border-zinc-300 px-1.5 py-0.5 text-xs hover:bg-zinc-50 disabled:opacity-50';
 
   return (

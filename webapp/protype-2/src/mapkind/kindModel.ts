@@ -25,6 +25,17 @@ export function normalizeKind(value: unknown): MapKind {
   return value === 'knowledge' ? 'knowledge' : 'action';
 }
 
+/**
+ * The older COP-4 label said "insight" (read) or "runnable" (plan and run). Action / Knowledge is now the
+ * one kind, so those words map onto it: insight = knowledge, runnable = action. Returns null when there
+ * is no kind word to show (empty or unknown), so a label with no kind shows no chip.
+ */
+export function legacyKindToKind(word: unknown): MapKind | null {
+  if (word === 'knowledge' || word === 'insight') return 'knowledge';
+  if (word === 'action' || word === 'runnable') return 'action';
+  return null;
+}
+
 /** A line near the Publish button. Only a knowledge map needs one. */
 export function publishNote(kind: MapKind): string | null {
   return kind === 'knowledge' ? 'Publishing signs this off: the AI may read it and follow it.' : null;

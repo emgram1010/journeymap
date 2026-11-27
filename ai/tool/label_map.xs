@@ -1,8 +1,12 @@
-// COP-4 stories 02/04 — the copilot labels a map in this business: what kind it is (insight or
-// runnable), how it was made, the pages it drew on, and what was general practice vs fitted to this
-// business. It can never mark a map "Tested" — only the owner or completed work does that.
+// COP-4 stories 02/04 — the copilot labels a map in this business: what kind it is, how it was made,
+// the pages it drew on, and what was general practice vs fitted to this business. It can never mark a
+// map "Tested" — only the owner or completed work does that.
+// MAPKIND-1 decision 6 (2026-11-27): the kind is now THE one kind (Action / Knowledge), set through
+// map/set_kind. The old words still work (insight = knowledge, runnable = action: map/kind_word) and the
+// old copilot_map_profile.kind column is no longer written or read. A published map's kind cannot be
+// changed by the AI (E-MAPKIND-002), and that refusal stops the label before anything is written.
 tool label_map {
-  instructions = "Label a map you made or researched: kind ('insight' for knowledge/strategy, 'runnable' for a process to plan and run from), made_by ('copilot_research', 'copilot_strategy' or 'copilot_draft'), sources (JSON array of {title, url} for every page you used - never long quotes), and research_note (which parts are general practice, which were fitted to this business, and anything thin or conflicting). You cannot mark a map tested."
+  instructions = "Label a map you made or researched: kind ('knowledge' for something to read such as strategy or a how-to, 'action' for a process to plan and run from; only a map that has never been published can change kind), made_by ('copilot_research', 'copilot_strategy' or 'copilot_draft'), sources (JSON array of {title, url} for every page you used - never long quotes), and research_note (which parts are general practice, which were fitted to this business, and anything thin or conflicting). You cannot mark a map tested."
 
   input {
     int journey_map_id filters=min:1
@@ -21,17 +25,17 @@ tool label_map {
       input = {journey_map_id: $input.journey_map_id, ticket: $input.ticket, tool: "label_map", kind: "write"}
     } as $cop1_gate
 
-    var $kind_ok {
-      value = ($input.kind == "" || $input.kind == "insight" || $input.kind == "runnable")
-    }
+    function.run "map/kind_word" {
+      input = {word: $input.kind}
+    } as $kind_word
 
     var $made_ok {
       value = ($input.made_by == "" || $input.made_by == "copilot_research" || $input.made_by == "copilot_strategy" || $input.made_by == "copilot_draft")
     }
 
-    precondition ($kind_ok && $made_ok) {
+    precondition ($kind_word.ok && $made_ok) {
       error_type = "inputerror"
-      error = "kind is insight or runnable; made_by is copilot_research, copilot_strategy or copilot_draft. (E-COP-046)"
+      error = "kind is action or knowledge; made_by is copilot_research, copilot_strategy or copilot_draft. (E-COP-046)"
     }
 
     db.query journey_map {
@@ -49,15 +53,19 @@ tool label_map {
       value = $existing|get:"id":0
     }
 
-    var $new_kind {
-      value = ($existing|get:"kind":"")
-    }
-
+    // MAPKIND-1: the kind goes through the one setter, BEFORE any label write. A published map's kind
+    // is fixed, so a refused change (E-MAPKIND-001 / E-MAPKIND-002) stops the whole label here.
     conditional {
-      if ($input.kind != "") {
-        var.update $new_kind {
-          value = $input.kind
-        }
+      if ($kind_word.kind != "") {
+        function.run "map/set_kind" {
+          input = {
+            actor         : {user_id: $cop1_gate.user_id, account_id: $cop1_gate.account_id}
+            journey_map_id: $input.journey_map_id
+            kind          : $kind_word.kind
+            is_ai         : true
+            correlation_id: ""
+          }
+        } as $kind_set
       }
     }
 
@@ -169,7 +177,6 @@ tool label_map {
             journey_map_id         : $input.journey_map_id
             account_id             : ($map|get:"account_id":0)
             journey_architecture_id: ($map|get:"journey_architecture":0)
-            kind                   : $new_kind
             made_by                : $new_made
             sources                : $new_sources
             research_note          : $new_note
@@ -183,7 +190,7 @@ tool label_map {
         db.patch copilot_map_profile {
           field_name = "id"
           field_value = $existing_id
-          data = {kind: $new_kind, made_by: $new_made, research_note: $new_note, updated_by_user_id: $cop1_gate.user_id, updated_at: "now"}
+          data = {made_by: $new_made, research_note: $new_note, updated_by_user_id: $cop1_gate.user_id, updated_at: "now"}
         } as $_patched
 
         // sources is a json column: a patch MERGES (CLAUDE.md, CRITICAL). To replace the list,
@@ -210,11 +217,24 @@ tool label_map {
       where = $db.copilot_map_profile.journey_map_id == $input.journey_map_id
       return = {type: "single"}
     } as $profile
+
+    // The answer reads the one kind back (never the old column).
+    function.run "map/kind_of" {
+      input = {map_ids: [$input.journey_map_id]}
+    } as $kind_now
+
+    var $kind_key {
+      value = $input.journey_map_id|to_text
+    }
+
+    var $kind_out {
+      value = (($kind_now.kinds|get:$kind_key:null) ?? "action")
+    }
   }
 
   response = {
     journey_map_id: $input.journey_map_id
-    kind          : ($profile|get:"kind":"")
+    kind          : $kind_out
     made_by       : ($profile|get:"made_by":"")
     sources       : ($profile|get:"sources":null)
     tested        : (($profile|get:"tested_since":0) != 0)

@@ -1,3 +1,5 @@
+import {legacyKindToKind} from '../mapkind/kindModel';
+
 /** COP-4 — pure helpers for "what the copilot knows" and map labels. */
 
 export const NOTE_MAX = 500;
@@ -9,6 +11,7 @@ export interface MapSource {
 
 export interface MapProfile {
   journey_map_id: number;
+  /** MAPKIND-1: "action" or "knowledge", read from the one kind. Older answers may still say insight / runnable. */
   kind: string;
   made_by: string;
   sources?: MapSource[] | null;
@@ -44,8 +47,9 @@ export const testedSinceText = (ts: number): string => {
 export const mapLabelChips = (p: MapProfile | null | undefined): LabelChip[] => {
   if (!p) return [];
   const chips: LabelChip[] = [];
-  if (p.kind === 'insight') chips.push({text: 'Insight', tone: 'kind'});
-  else if (p.kind === 'runnable') chips.push({text: 'Runnable', tone: 'kind'});
+  const kind = legacyKindToKind(p.kind);
+  if (kind === 'knowledge') chips.push({text: 'Knowledge', tone: 'kind'});
+  else if (kind === 'action') chips.push({text: 'Action', tone: 'kind'});
   if (p.tested_since) {
     const d = testedSinceText(p.tested_since);
     chips.push({text: d ? `Tested since ${d}` : 'Tested', tone: 'tested'});

@@ -1,6 +1,10 @@
-// COP-4 story 04 — an account admin labels a map: kind (insight / runnable) and whether it is tested
-// (real work proved it). Only a person can mark a map tested; the copilot cannot (E-COP-046 in its
-// tool). Unmarking tested clears the date. The screen always sends both kind and tested.
+// COP-4 story 04 — an account admin labels a map: its kind and whether it is tested (real work proved
+// it). Only a person can mark a map tested; the copilot cannot (E-COP-046 in its tool). Unmarking tested
+// clears the date. The screen always sends both kind and tested.
+// MAPKIND-1 decision 6 (2026-11-27): the kind is THE one kind (Action / Knowledge), set through
+// map/set_kind (a published map's kind is fixed: E-MAPKIND-001, and the refusal stops the label before
+// anything is written). The old words still work (insight = knowledge, runnable = action: map/kind_word).
+// The old copilot_map_profile.kind column is no longer written or read.
 query "copilot/map_label_set" verb=POST {
   api_group = "journey-map"
   auth = "user"
@@ -35,9 +39,28 @@ query "copilot/map_label_set" verb=POST {
       error = "Journey map not found"
     }
 
-    precondition ($input.kind == "" || $input.kind == "insight" || $input.kind == "runnable") {
+    function.run "map/kind_word" {
+      input = {word: $input.kind}
+    } as $kind_word
+
+    precondition ($kind_word.ok) {
       error_type = "inputerror"
-      error = "kind is insight or runnable; made_by is copilot_research, copilot_strategy or copilot_draft. (E-COP-046)"
+      error = "Choose Action or Knowledge. (E-VAL-001)"
+    }
+
+    // MAPKIND-1: the kind goes through the one setter, BEFORE any label write.
+    conditional {
+      if ($kind_word.kind != "") {
+        function.run "map/set_kind" {
+          input = {
+            actor         : {user_id: $auth.id, account_id: $account_id}
+            journey_map_id: $input.journey_map_id
+            kind          : $kind_word.kind
+            is_ai         : false
+            correlation_id: ""
+          }
+        } as $kind_set
+      }
     }
 
     db.query copilot_map_profile {
@@ -47,18 +70,6 @@ query "copilot/map_label_set" verb=POST {
 
     var $existing_id {
       value = $existing|get:"id":0
-    }
-
-    var $kind {
-      value = ($existing|get:"kind":"")
-    }
-
-    conditional {
-      if ($input.kind != "") {
-        var.update $kind {
-          value = $input.kind
-        }
-      }
     }
 
     var $now_ms {
@@ -80,7 +91,7 @@ query "copilot/map_label_set" verb=POST {
     conditional {
       if ($existing_id == 0) {
         db.add copilot_map_profile {
-          data = {journey_map_id: $input.journey_map_id, account_id: $account_id, journey_architecture_id: ($map|get:"journey_architecture":0), kind: $kind, made_by: "person", sources: [], tested_since: $tested_value, updated_by_user_id: $auth.id, updated_at: "now"}
+          data = {journey_map_id: $input.journey_map_id, account_id: $account_id, journey_architecture_id: ($map|get:"journey_architecture":0), made_by: "person", sources: [], tested_since: $tested_value, updated_by_user_id: $auth.id, updated_at: "now"}
         } as $_added
       }
 
@@ -88,9 +99,22 @@ query "copilot/map_label_set" verb=POST {
         db.patch copilot_map_profile {
           field_name = "id"
           field_value = $existing_id
-          data = {kind: $kind, tested_since: $tested_value, updated_by_user_id: $auth.id, updated_at: "now"}
+          data = {tested_since: $tested_value, updated_by_user_id: $auth.id, updated_at: "now"}
         } as $_patched
       }
+    }
+
+    // The answer reads the one kind back (never the old column).
+    function.run "map/kind_of" {
+      input = {map_ids: [$input.journey_map_id]}
+    } as $kind_now
+
+    var $kind_key {
+      value = $input.journey_map_id|to_text
+    }
+
+    var $kind {
+      value = (($kind_now.kinds|get:$kind_key:null) ?? "action")
     }
 
     function.run "ops/log_event" {

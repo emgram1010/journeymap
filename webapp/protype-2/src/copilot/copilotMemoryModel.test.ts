@@ -16,9 +16,11 @@ test('no profile gives no label and no warning', () => {
   assert.deepEqual(mapLabelChips(null), []);
 });
 
-test('kind labels', () => {
-  assert.equal(mapLabelChips({journey_map_id: 1, kind: 'insight', made_by: '', tested_since: 0})[0].text, 'Insight');
-  assert.equal(mapLabelChips({journey_map_id: 1, kind: 'runnable', made_by: '', tested_since: 0})[0].text, 'Runnable');
+test('kind labels (MAPKIND-1: Action / Knowledge; the old words map onto them)', () => {
+  assert.equal(mapLabelChips({journey_map_id: 1, kind: 'knowledge', made_by: '', tested_since: 0})[0].text, 'Knowledge');
+  assert.equal(mapLabelChips({journey_map_id: 1, kind: 'action', made_by: '', tested_since: 0})[0].text, 'Action');
+  assert.equal(mapLabelChips({journey_map_id: 1, kind: 'insight', made_by: '', tested_since: 0})[0].text, 'Knowledge');
+  assert.equal(mapLabelChips({journey_map_id: 1, kind: 'runnable', made_by: '', tested_since: 0})[0].text, 'Action');
 });
 
 test('tested wins; copilot-made but untested is flagged; people-made is quiet', () => {

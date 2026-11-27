@@ -1,7 +1,7 @@
 // COP-4 stories 01/04/06 — everything the copilot has been told or has recorded about THIS
 // business: its goals, its notes, and the labels of its maps. Read-only.
 tool get_business_memory {
-  instructions = "Read what you know about this business: its goals (and whether the owner confirmed them), the notes you saved, and how each map is labelled (insight/runnable, researched/tested, sources). Call this at the start of a conversation and before planning."
+  instructions = "Read what you know about this business: its goals (and whether the owner confirmed them), the notes you saved, and how each map is labelled (action/knowledge, researched/tested, sources). Call this at the start of a conversation and before planning."
 
   input {
     text ticket? filters=trim {
@@ -41,9 +41,59 @@ tool get_business_memory {
     db.query copilot_map_profile {
       where = $db.copilot_map_profile.journey_architecture_id == $pin && $db.copilot_map_profile.account_id == $cop1_gate.account_id
       return = {type: "list"}
-      output = ["journey_map_id", "kind", "made_by", "tested_since", "research_note"]
+      output = ["journey_map_id", "made_by", "tested_since", "research_note"]
     } as $profiles
+
+    // MAPKIND-1 decision 6: each label's kind is THE one kind (Action / Knowledge), read through
+    // map/kind_of. The old copilot_map_profile.kind column is never read.
+    var $profile_ids {
+      value = []
+    }
+
+    foreach ($profiles) {
+      each as $pr {
+        array.push $profile_ids {
+          value = $pr.journey_map_id
+        }
+      }
+    }
+
+    function.run "map/kind_of" {
+      input = {map_ids: $profile_ids}
+    } as $profile_kinds
+
+    var $labels_out {
+      value = []
+    }
+
+    var $pk_key {
+      value = ""
+    }
+
+    var $pk_val {
+      value = ""
+    }
+
+    foreach ($profiles) {
+      each as $pr2 {
+        var.update $pk_key {
+          value = $pr2.journey_map_id|to_text
+        }
+
+        var.update $pk_val {
+          value = (($profile_kinds.kinds|get:$pk_key:null) ?? "action")
+        }
+
+        var $pr_row {
+          value = $pr2|set:"kind":$pk_val
+        }
+
+        array.push $labels_out {
+          value = $pr_row
+        }
+      }
+    }
   }
 
-  response = {journey_architecture_id: $pin, goals: $goals, notes: $notes, map_labels: $profiles}
+  response = {journey_architecture_id: $pin, goals: $goals, notes: $notes, map_labels: $labels_out}
 }
