@@ -128,6 +128,7 @@ import AppLayout from './AppLayout';
 import PlannerApp from './planner/PlannerApp';
 import PerformToday from './perform/PerformToday';
 import PlanVsActionPage from './reports/PlanVsActionPage';
+import DashboardPage from './dashboard/DashboardPage';
 import {PerformErrorBoundary} from './perform/PerformErrorBoundary';
 
 createRoot(document.getElementById('root')!).render(
@@ -163,6 +164,10 @@ createRoot(document.getElementById('root')!).render(
               of the planner's Jobs modal — same `planning` gate it had in
               there, so the move did not widen who can read it. `/reports`
               alone lands on the only report rather than a bare shell. */}
+          {/* DASH-1 (2026-11-26): the Dashboard. `/overview`, because
+              `/dashboard` is the journey-map list above. Same `planning`
+              gate as Reports. */}
+          <Route path="/overview" element={<ProtectedRoute><ModuleRoute module="planning"><AppLayout><DashboardPage /></AppLayout></ModuleRoute></ProtectedRoute>} />
           <Route path="/reports" element={<Navigate to="/reports/plan-vs-action" replace />} />
           <Route path="/reports/plan-vs-action" element={<ProtectedRoute><ModuleRoute module="planning"><AppLayout><PlanVsActionPage /></AppLayout></ModuleRoute></ProtectedRoute>} />
           <Route path="/account" element={<ProtectedRoute><AppLayout><AccountSettings /></AppLayout></ProtectedRoute>} />

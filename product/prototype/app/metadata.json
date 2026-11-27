@@ -1,0 +1,6 @@
+{
+  "name": "PulseWork Execution App",
+  "description": "Mobile execution app for frontline performers to manage daily jobs, track step progress, and log notes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

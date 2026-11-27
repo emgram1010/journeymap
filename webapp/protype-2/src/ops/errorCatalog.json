@@ -1577,6 +1577,16 @@
     "severity": "warn",
     "fix_hint": "The Items row should never show a planned-work toggle. If it does, that control needs to exclude template_key = items-v1."
   },
+  "E-BRIEF-001": {
+    "code": "E-BRIEF-001",
+    "feature": "BRIEF-1",
+    "user_message": "Some text on this map is too long to publish. Shorten it, then publish again.",
+    "what_happened": "Publish version was refused because one piece of the task brief (a stage goal, Description text, a cell's text or one of its fields) is over 2000 characters.",
+    "likely_cause": "A long note or pasted document was put in a field that travels to the Planner and Execution.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "The message names the stage, row and field. Shorten that text (or move the long part to a linked document), then publish again. Nothing typed was lost."
+  },
   "E-RATE-001": {
     "code": "E-RATE-001",
     "feature": "RATE-1",
@@ -3567,6 +3577,56 @@
     "severity": "error",
     "fix_hint": "Run aim/tool_map_check for the tool named in the event. Switching outside_toolmap / inapp_toolmap back to report stops the refusals while it is fixed."
   },
+  "E-DASH-001": {
+    "code": "E-DASH-001",
+    "feature": "DASH-1",
+    "user_message": "Choose a range of up to one year.",
+    "what_happened": "The Dashboard was asked for a date range longer than 366 days.",
+    "likely_cause": "A very early start date was picked.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Pick a shorter range. The limit keeps the page fast, because every number is worked out when the page opens."
+  },
+  "E-DASH-002": {
+    "code": "E-DASH-002",
+    "feature": "DASH-1",
+    "user_message": "The start date must be before the end date.",
+    "what_happened": "The Dashboard was asked for a date range whose start is after its end.",
+    "likely_cause": "The two dates were entered the wrong way round.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Swap the dates."
+  },
+  "E-DASH-003": {
+    "code": "E-DASH-003",
+    "feature": "DASH-1",
+    "user_message": "We couldn't find that filter option.",
+    "what_happened": "The Dashboard was filtered by a plan that does not exist or belongs to another account.",
+    "likely_cause": "An old link or bookmark, or a plan that was deleted.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Choose a plan from the list on the page. If this came from a link inside the app, tell the engineer which page it was on."
+  },
+  "E-DASH-004": {
+    "code": "E-DASH-004",
+    "feature": "DASH-1",
+    "user_message": "That date doesn't look right. Pick it again.",
+    "what_happened": "The Dashboard received a date that is not written as year-month-day.",
+    "likely_cause": "A hand-edited web address, or a browser that sent the date in another format.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Use the date picker on the page. If the picker itself produced it, tell the engineer which browser."
+  },
+  "E-DASH-005": {
+    "code": "E-DASH-005",
+    "feature": "DASH-1",
+    "user_message": "We couldn't load the dashboard. Try again.",
+    "what_happened": "Working out the Dashboard's numbers failed part-way through.",
+    "likely_cause": "A job with unexpected data, or a database error inside variance/steps_for_jobs.",
+    "owner": "engineer",
+    "severity": "error",
+    "fix_hint": "Open the event on the Health page for the account and date range, then run variance/steps_for_jobs for that account's jobs to find the one that fails."
+  },
   "E-MAPKIND-001": {
     "code": "E-MAPKIND-001",
     "feature": "MAPKIND-1",
@@ -3596,15 +3656,5 @@
     "owner": "user",
     "severity": "info",
     "fix_hint": "Pick an action map. If this map really is work to schedule, clone it, set the clone to Action and publish it."
-  },
-  "E-BRIEF-001": {
-    "code": "E-BRIEF-001",
-    "feature": "BRIEF-1",
-    "user_message": "Some text on this map is too long to publish. Shorten it, then publish again.",
-    "what_happened": "Publish version was refused because one piece of the task brief (a stage goal, Description text, a cell's text or one of its fields) is over 2000 characters.",
-    "likely_cause": "A long note or pasted document was put in a field that travels to the Planner and Execution.",
-    "owner": "user",
-    "severity": "info",
-    "fix_hint": "The message names the stage, row and field. Shorten that text (or move the long part to a linked document), then publish again. Nothing typed was lost."
   }
 }

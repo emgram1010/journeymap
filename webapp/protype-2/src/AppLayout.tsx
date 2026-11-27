@@ -5,7 +5,7 @@ import {canManageTeam, hasModule, type ModuleKey} from './team/teamModel';
 import {useMyModules} from './team/useMyModules';
 import {getCopilotActionsCount} from './xano';
 import CopilotPanel from './copilot/CopilotPanel';
-import {Sparkles, CalendarRange, PlayCircle, Users, Boxes, BarChart3, Menu, X, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, ClipboardCheck, MessageSquare} from 'lucide-react';
+import {Sparkles, CalendarRange, PlayCircle, Users, Boxes, BarChart3, Menu, X, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, ClipboardCheck, MessageSquare, LayoutDashboard} from 'lucide-react';
 
 /**
  * Persistent app chrome for every signed-in route.
@@ -48,6 +48,23 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
+  /* DASH-1 (2026-11-26): the Dashboard, first in the menu. It lives at
+     `/overview`, NOT `/dashboard`: that address already belongs to the
+     journey-map list inside Intelligent Layer (see its `matches` below),
+     and moving a bookmarked address breaks it for no gain (DASH-1 D-1).
+
+     Gated on `planning`, the same as Reports (D-2): every figure comes from
+     the data Plan vs Action already shows those people. The route guard and
+     the endpoint (`GET dashboard/summary`, account-checked) refuse on their
+     own; this only decides whether the menu shows the door. */
+  {
+    id: 'nav-dashboard',
+    label: 'Dashboard',
+    icon: LayoutDashboard,
+    to: '/overview',
+    matches: (p: string) => p.startsWith('/overview'),
+    module: 'planning',
+  },
   {
     id: 'nav-intelligent-layer',
     label: 'Intelligent Layer',

@@ -16,7 +16,8 @@
 //
 // The planner's Jobs modal keeps "What the performer reported" (the
 // activity feed) — that one IS about a job you already have open.
-import {useCallback, useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useSearchParams} from 'react-router-dom';
 import {TrendingUp, Loader2, AlertCircle} from 'lucide-react';
 import {
   listWorkspaces,
@@ -36,9 +37,25 @@ const TONE_CLASS: Record<string, string> = {
   unknown: 'text-zinc-400',
 };
 
+/** A positive whole number from the address bar, or null. Never trusted beyond "which row to show first". */
+function parseLinkedId(raw: string | null): number | null {
+  if (raw === null || !/^[0-9]{1,12}$/.test(raw)) return null;
+  const n = Number(raw);
+  return n > 0 ? n : null;
+}
+
 export default function PlanVsActionPage() {
+  // DASH-1: the Dashboard links here as `?plan=<id>&job=<id>` so a row
+  // opens the job it is about. Both are only a starting point: a plan that
+  // is not in this account's list falls back to the first plan, and a job
+  // that is not in the plan falls back to the usual first job. The job is
+  // honoured once, so switching plans afterwards behaves as before.
+  const [searchParams] = useSearchParams();
+  const linkedPlan = parseLinkedId(searchParams.get('plan'));
+  const wantedJobRef = useRef<number | null>(parseLinkedId(searchParams.get('job')));
+
   const [plans, setPlans] = useState<WorkspaceListEntry[]>([]);
-  const [planId, setPlanId] = useState<number | null>(null);
+  const [planId, setPlanId] = useState<number | null>(linkedPlan);
   const [jobs, setJobs] = useState<JobOption[]>([]);
   const [jobId, setJobId] = useState<number | null>(null);
   const [rows, setRows] = useState<TaskVarianceRow[]>([]);
@@ -104,7 +121,9 @@ export default function PlanVsActionPage() {
         if (!current) return;
         const options = reportJobOptions(data.work_items);
         setJobs(options);
-        setJobId(firstJobToShow(options));
+        const wanted = wantedJobRef.current;
+        wantedJobRef.current = null;
+        setJobId(wanted != null && options.some((o) => o.id === wanted) ? wanted : firstJobToShow(options));
       } catch (err) {
         if (!current) return;
         setError(err instanceof Error ? err.message : "Couldn't load this plan's jobs.");
