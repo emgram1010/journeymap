@@ -39,6 +39,13 @@ test('UT-TOOLMAP-01-c: approved means a published version on a map that is not a
   assert.doesNotMatch(src, /\$[\w.]+\[/, 'no positional indexing (CLAUDE.md)');
 });
 
+test('UT-TOOLMAP-01-f: the exempt list (founder, 2026-11-26) holds only record_my_task_event and is checked first', () => {
+  const src = read(CHECK);
+  assert.match(src, /value = \{"t::record_my_task_event": 1\}/, 'exactly one exempt tool');
+  assert.ok(src.indexOf('"exempt"') > 0 && src.indexOf('"exempt"') < src.indexOf('"no_map"'), 'exempt is decided before no_map');
+  assert.match(src, /value = \(\$reason == "ok" \|\| \$reason == "exempt"\)/, 'an exempt tool is ok');
+});
+
 test('UT-TOOLMAP-01-d: the rule only reads', () => {
   const src = read(CHECK);
   assert.doesNotMatch(src, /db\.(add|patch|del|edit)\b/);

@@ -156,3 +156,10 @@ one more check in front of them, never a replacement.
 - **Set to Knowledge (founder, 2026-11-27):** all nine are MAPKIND-1 "knowledge" maps (via `map/set_kind`, before any publish, because a map's kind locks at its first publish). `map/kind_of` reads knowledge for 365-373; maps 365 and 373 re-checked: still ready. A plan can never take them.
 - **Next:** the founder presses Publish version on each of the nine maps.
 
+### Exempt list (founder's decision 1, 2026-11-27)
+
+- **Pushed (founder's yes):** `aim/tool_map_check` (554) now has an exempt list holding only `record_my_task_event`, decided before any other reason. The first push attempt was dropped by the connector and did not land (checked by its unchanged updated_at); the retry landed.
+- **Live:** `record_my_task_event` answers ok / exempt; `plan_repeat` answers not_published (map 365, unpublished); an unknown tool answers no_map. Health shows exempt as "needs no map".
+- **Tests:** UT-TOOLMAP-01-f added; `npm test` 1226 of 1226. `tsc` reports 2 errors in `src/mapkind/knowledgeReadiness.test.ts`, another session's unfinished MAPKIND-1 file, not this change.
+- **All 43 write tools are now covered:** 42 bound to a map, 1 exempt.
+

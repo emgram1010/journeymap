@@ -25,6 +25,10 @@ Scenario: later draft edits
   Given the map was published, then edited as a draft
   Then the check still answers ok on the published version
 
+Scenario: an exempt tool (founder, 2026-11-26)
+  Given the tool is on the rule's exempt list (record_my_task_event: an AI recording its own work on a live job, which is already covered by the job's published map version)
+  Then the check answers ok with reason exempt, with or without a binding row
+
 Scenario: one row per tool
   When a second row for the same tool is added
   Then the database refuses it (unique tool name)

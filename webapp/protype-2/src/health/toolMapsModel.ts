@@ -38,6 +38,7 @@ export interface ToolMapRow {
 
 const REASON_TEXT: Record<string, string> = {
   ok: 'approved',
+  exempt: 'needs no map',
   no_map: 'no map',
   not_published: 'map not published',
   archived: 'map archived',

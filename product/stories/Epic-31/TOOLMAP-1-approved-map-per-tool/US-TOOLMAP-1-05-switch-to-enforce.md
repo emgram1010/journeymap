@@ -26,6 +26,10 @@ Scenario: fail closed
   When the check itself fails in enforce mode
   Then the write is refused (E-TOOLMAP-002) and a failure is logged
 
+Scenario: the tool maps themselves are out of reach (founder, 2026-11-26)
+  When any AI calls a write tool on a map in architecture 59 ("Emgram: how to use the AI tools")
+  Then it is refused in ANY mode, before enforce is switched on, and a toolmap.refused event is logged
+
 Scenario: rollback
   When the switch goes back to report or off
   Then the AI works as before on its next call
