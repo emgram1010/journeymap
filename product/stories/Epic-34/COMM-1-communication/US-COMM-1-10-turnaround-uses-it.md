@@ -152,3 +152,4 @@ On the founder's account: Slack connected (server key), Jav's Slack address set,
 - Map 298 (Slack channels) corrected: its Dispatch and Inventory cells no longer claim these topics.
 - **Not yet switched on:** Communication is still OFF on account 2, and no person has a Slack address yet. Until it is switched on (Settings > Channels, with a fallback person), nothing is sent.
 - **Known limit:** routes are per topic, not per map. If another process later uses "stock" or "schedule", its notices would also land in #item-turnaround; give that process its own topic.
+- **Slack addresses set (founder gave the ids, 2026-11-30):** Jav (user 2), Rochelle "Ro" (33), Nick (30), Gladys (32), Paris (31), each linked to their own Slack id, logged as address changes. Posts in #item-turnaround now mention the person concerned. Communication is still OFF.
