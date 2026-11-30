@@ -2628,6 +2628,9 @@ export interface OpsCommExplainResponse {
   empty: boolean;
   empty_text: string;
   lines: OpsCommLine[];
+  /** TEAM-1 story 04: set when a person was given - the active teams they are in now. */
+  has_person?: boolean;
+  person_teams?: string[];
 }
 export interface OpsCommNotificationResponse {
   notice: Record<string, unknown> & {id: number; state: string};

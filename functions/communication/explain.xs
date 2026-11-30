@@ -157,6 +157,53 @@ function "communication/explain" {
       value = ($total > $shown)
     }
 
+    // TEAM-1 story 04: when a person is given, the active teams they are in now, so support can see at once whether
+    // a rule naming a team should have reached them. Labels only, scoped by account.
+    var $person_teams {
+      value = []
+    }
+
+    conditional {
+      if ($has_user) {
+        db.query team_member {
+          where = $db.team_member.account_id == $input.account_id && $db.team_member.user_id == $input.user_id
+          return = {type: "list"}
+          output = ["team_id"]
+        } as $memberships
+
+        var $team_ids {
+          value = [-1]
+        }
+
+        foreach ($memberships) {
+          each as $ms {
+            array.push $team_ids {
+              value = $ms.team_id
+            }
+          }
+        }
+
+        db.query team {
+          where = $db.team.account_id == $input.account_id && $db.team.id in $team_ids
+          sort = {team.id: "asc"}
+          return = {type: "list"}
+          output = ["label", "archived"]
+        } as $person_team_rows
+
+        foreach ($person_team_rows) {
+          each as $pt {
+            conditional {
+              if ($pt.archived != true) {
+                array.push $person_teams {
+                  value = $pt.label
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
     function.run "ops/log_event" {
       input = {
         feature       : "comm"
@@ -174,5 +221,5 @@ function "communication/explain" {
     } as $_logged
   }
 
-  response = {count: $shown, total: $total, truncated: $was_truncated, empty: $empty, empty_text: $empty_text, lines: $lines}
+  response = {count: $shown, total: $total, truncated: $was_truncated, empty: $empty, empty_text: $empty_text, lines: $lines, has_person: $has_user, person_teams: $person_teams}
 }

@@ -9,7 +9,7 @@ import {
   type OpsCommNotificationResponse,
   type OpsCommResponse,
 } from '../xano';
-import {workerState} from '../communication/supportRules';
+import {personTeamsText, workerState} from '../communication/supportRules';
 
 /**
  * COMM-1 story 09 - the Communication panel on Health: is the worker alive, each pipe, 24-hour counts, failed
@@ -217,6 +217,11 @@ export default function CommunicationPanel() {
               </button>
             </div>
             {explainError && <div className="text-sm text-red-700">{explainError}</div>}
+            {answer && answer.has_person && (
+              <div className="text-xs text-zinc-600" data-testid="comm-explain-teams">
+                {personTeamsText(answer.person_teams ?? [])}
+              </div>
+            )}
             {answer && answer.empty && <div className="text-sm text-zinc-700">{answer.empty_text}</div>}
             {answer && !answer.empty && (
               <ul className="space-y-1" data-testid="comm-explain-lines">

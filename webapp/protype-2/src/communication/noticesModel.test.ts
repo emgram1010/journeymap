@@ -74,7 +74,8 @@ test('UT-COMM-06-B: T-COMM-GATE-1 - no pipe name appears in the core', () => {
     .concat(walk(path.join(ROOT, 'apis/communication')))
     .filter((f) => !own(f));
   for (const f of core) {
-    const src = fs.readFileSync(f, 'utf8').replace(/\/\/[^\n]*/g, '');
+    // "Settings > Teams" is the name of a page (TEAM-1), not the Teams pipe, so it is taken out first.
+    const src = fs.readFileSync(f, 'utf8').replace(/\/\/[^\n]*/g, '').replace(/Settings > Teams/g, '');
     assert.ok(!/\b(slack|teams|whatsapp|sms|email_pipe)\b/i.test(src), `${path.basename(f)} names an outside pipe`);
   }
 });

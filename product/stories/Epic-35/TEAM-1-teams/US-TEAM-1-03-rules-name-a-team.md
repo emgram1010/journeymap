@@ -77,7 +77,7 @@ Scenario: nothing else changes
 
 - **Live (updated):** `communication/validate_rule` (566), `communication/resolve_audience` (584), `communication/gate_findings` (570), `pub/evaluate_gate` (94), `communication/deliver` (597), `communication/retry_delivery` (627). **Live (new):** `team/place_for_notification` (655).
 - **App:** `ruleCatalog.ts` (team audience helpers, label "the Inventory team"), `ruleValidation.ts`, `gateFindings.ts` (optional `teamKeys`), `ruleFixtures.json` (+4 golden cases), `CommunicationCellEditor.tsx` ("A team" group under Tell), `errorCatalog.json` (E-TEAM-005).
-- **Tests:** `teams.test.ts` 23 of 23; whole `npm test` 1607 of 1607 before the retry fix, 68 of 68 on the two affected files after it; `tsc` clean.
+- **Tests:** `teams.test.ts` 23 of 23; whole `npm test` 1607 of 1607 (after the retry fix too); `tsc` clean.
 - **Live checks:**
   - `validate_rule` (server) agrees with the app on `team:inventory` (ok), `team:Inventory`, a 31-character id (both E-COMM-003), and `plan_admins` (unchanged).
   - `resolve_audience` on a test job (account 3): the team's member returned; unknown team → nobody; archived team → nobody; `plan_admins` unchanged.

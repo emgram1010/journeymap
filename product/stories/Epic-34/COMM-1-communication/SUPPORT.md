@@ -23,6 +23,7 @@ anything. Support's job is to look it up, not to work it out.
 | 4 | Check the pipe | Settings → Channels → the pipe → **Send test** | Whether the pipe works right now |
 | 5 | Check the person | Settings → Channels → People | Whether this person has an address on that pipe |
 | 6 | Check the rule | Open the map version the job is pinned to, Communication row, that stage | Whether a rule exists for that event at all |
+| 6b | If the rule names a team | **Why not?** shows the person's teams; Settings → Teams shows who is in each | A person not in the team is not told (by design). An empty or archived team goes to the fallback person (R-05) |
 | 7 | Still unexplained | Health → **Copy diagnostic bundle**, hand it to an engineer or the AI | A redacted bundle: ids, reasons, times. No names, no message text |
 
 An AI doing support uses the read-only tool `comm_trace` (story 09), which returns the same lines as step 2.
@@ -35,7 +36,7 @@ An AI doing support uses the read-only tool `comm_trace` (story 09), which retur
 | R-02 | No rule on this stage covers what happened | Map owner | Add a rule to the Communication row, then **Publish version** |
 | R-03 | A rule exists, but this job is pinned to an older version that does not have it | Nobody (by design) | New jobs get the rule. Running jobs keep their version |
 | R-04 | The rule is an FYI. FYI rules go to the report, never to a person | Map owner | Change it to a push rule with an expected action, if someone must act |
-| R-05 | Nobody is assigned to that step, so it went to the fallback person | Planner | Assign the step. Check the fallback person received it |
+| R-05 | Nobody the rule names was available (nobody on the step, or the team it names is empty or archived), so it went to the fallback person | Planner or an admin | Assign the step, or add people to the team in Settings > Teams. Check the fallback person received it |
 | R-06 | The person has no address on any connected pipe. They got the in-app notice only | Admin | Settings → Channels → People → add their address |
 | R-07 | It was held for quiet hours and will send at [time] | Nobody, or admin | Wait, or change quiet hours. `now` urgency is never held |
 | R-08 | The same event was already notified. This repeat was dropped on purpose | Nobody | Open the first notification |
@@ -48,6 +49,15 @@ An AI doing support uses the read-only tool `comm_trace` (story 09), which retur
 
 If the trace shows **no line at all** for the event, the event itself was never recorded. That is not
 a communication problem: check Execution for the step, then the Health page for a failed event.
+
+### Teams (TEAM-1)
+
+A rule may name a team ("tell the Inventory team") instead of a step. Then:
+
+- Who is told = the team's members **at the moment of the event**, minus whoever caused it. Adding someone later does not resend.
+- **Not in the team** = not told. That is not a fault: add them in Settings → Teams if they should hear about it.
+- **Team empty, archived or gone** = the fallback person is told (R-05). Publish version refuses a rule naming an archived or unknown team (E-TEAM-005).
+- **Where it lands**: the team's own place on a pipe (Settings → Teams), else the topic route, else the person's own address.
 
 ## 4. Where every record lives
 

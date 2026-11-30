@@ -17,7 +17,7 @@ export const REASONS: ReasonEntry[] = [
   {code: 'R-02', plain: 'No rule on this stage covers what happened.', who: 'Map owner', fix: 'Add a rule to the Communication row, then Publish version.'},
   {code: 'R-03', plain: 'A rule exists, but this job is pinned to an older version that does not have it.', who: 'Nobody (by design)', fix: 'New jobs get the rule. Running jobs keep their version.'},
   {code: 'R-04', plain: 'The rule is an FYI. FYI rules go to the report, never to a person.', who: 'Map owner', fix: 'Change it to a push rule with an expected action, if someone must act.'},
-  {code: 'R-05', plain: 'Nobody is assigned to that step, so it went to the fallback person.', who: 'Planner', fix: 'Assign the step. Check the fallback person received it.'},
+  {code: 'R-05', plain: 'Nobody the rule names was available (nobody on the step, or the team it names is empty or archived), so it went to the fallback person.', who: 'Planner or an admin', fix: 'Assign the step, or add people to the team in Settings > Teams. Check the fallback person received it.'},
   {code: 'R-06', plain: 'The person has no address on any connected pipe. They got the in-app notice only.', who: 'Admin', fix: 'Settings > Channels > People > add their address.'},
   {code: 'R-07', plain: 'It was held for quiet hours.', who: 'Nobody, or admin', fix: 'Wait, or change quiet hours. Now-urgency is never held.'},
   {code: 'R-08', plain: 'The same event was already notified. This repeat was dropped on purpose.', who: 'Nobody', fix: 'Open the first notification.'},
@@ -97,4 +97,10 @@ export interface TraceRow {
 export function lineText(reason: string, detail: string): string {
   const {plain} = reasonFor(reason);
   return detail ? `${plain} (${detail})` : plain;
+}
+
+/** TEAM-1 story 04 - the line under a "Why not?" answer when a person was given: which teams they are in now. */
+export function personTeamsText(teams: readonly string[]): string {
+  if (teams.length === 0) return 'Not in any team now. A rule that names a team does not reach them.';
+  return `In teams now: ${teams.join(', ')}. A rule that names another team does not reach them.`;
 }

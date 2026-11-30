@@ -70,6 +70,11 @@ The eleven reasons go in the "Run the trace" stage.
 
 **M-7 Handle a reply (placeholder).** Stages: Reply received · Matched to its notification · Button, plain words or AI · Recorded as an event · Answered.
 
+**TEAM-1 (2026-11-30): teams in these maps.** M-2 "Person found": a rule may name a team; its members at that moment are
+told. M-5 "The person": a team is a group in the business (Settings → Teams), not a row in a map. M-6: step 6b in
+`SUPPORT.md` (the person's teams, an empty or archived team → R-05). The in-app maps 382, 385 and 386 get the same
+sentences in their drafts; a person publishes them (TEAM-1 story 05).
+
 ## 4. Rules for these maps
 
 - Knowledge maps must be published by a person before the AI may follow them (MAPKIND-1).

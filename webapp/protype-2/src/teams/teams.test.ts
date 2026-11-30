@@ -313,3 +313,37 @@ test('UT-TEAM-03-07: the rule editor offers the account active teams (T-TEAM-03-
   assert.match(ui, /teamAudience\(t\.key\)/);
   assert.match(ui, /\(not found\)/, 'a rule naming a missing team still shows it');
 });
+
+// TEAM-1 story 04 - support and maps know about teams.
+
+test('UT-TEAM-04-01: R-05 says a team can be the reason, the same in all three places (T-TEAM-04-1)', async () => {
+  const {reasonFor} = await import('../communication/supportRules');
+  const r = reasonFor('R-05');
+  assert.match(r.plain, /team it names is empty or archived/);
+  assert.match(r.fix, /Settings > Teams/);
+  assert.ok(read('functions/communication/reason_catalog.xs').includes(r.plain), 'the server says the same words');
+  assert.match(read('product/stories/Epic-34/COMM-1-communication/SUPPORT.md'), /team it names is empty or archived/);
+});
+
+test('UT-TEAM-04-02: Why not? shows the person\'s teams, read on the server inside the account (T-TEAM-04-2)', async () => {
+  const {personTeamsText} = await import('../communication/supportRules');
+  assert.match(personTeamsText([]), /Not in any team/);
+  assert.match(personTeamsText(['Inventory', 'Customer service']), /In teams now: Inventory, Customer service/);
+  const fn = code(read('functions/communication/explain.xs'));
+  assert.match(fn, /\$db\.team_member\.account_id == \$input\.account_id && \$db\.team_member\.user_id == \$input\.user_id/);
+  assert.match(fn, /\$pt\.archived != true/, 'only active teams');
+  assert.match(fn, /person_teams: \$person_teams/);
+  assert.ok(!/db\.(add|patch|del)\s+team/.test(fn), 'read-only');
+  const ui = read('webapp/protype-2/src/health/CommunicationPanel.tsx');
+  assert.match(ui, /data-testid="comm-explain-teams"/);
+  assert.match(ui, /personTeamsText/);
+});
+
+test('UT-TEAM-04-03: the playbook and the maps doc explain teams (T-TEAM-04-3)', () => {
+  const support = read('product/stories/Epic-34/COMM-1-communication/SUPPORT.md');
+  assert.match(support, /### Teams \(TEAM-1\)/);
+  assert.match(support, /\| 6b \| If the rule names a team/);
+  assert.match(support, /E-TEAM-005/);
+  const maps = read('product/stories/Epic-34/COMM-1-communication/MAPS.md');
+  assert.match(maps, /TEAM-1 \(2026-11-30\): teams in these maps/);
+});
