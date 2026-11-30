@@ -1,7 +1,7 @@
 // TEAM-1 story 01 - everything the Teams page needs, for ONE account: every team (archived ones too, marked) with its
 // members, and everyone in the account who can be put in a team. Members and candidates carry their name, role and an
 // is_ai mark (a login with an AIM-1 member profile or an AI identity), so nobody mistakes an AI member for a person.
-// Read-only, scoped by account. Names no pipe.
+// Each team also carries its destinations (one per pipe kind, story 02). Read-only, scoped by account. Names no pipe.
 function "team/state" {
   input {
     int account_id filters=min:1
@@ -99,6 +99,12 @@ function "team/state" {
       return = {type: "list"}
     } as $members
 
+    db.query team_destination {
+      where = $db.team_destination.account_id == $input.account_id
+      sort = {team_destination.id: "asc"}
+      return = {type: "list"}
+    } as $destinations
+
     var $out {
       value = []
     }
@@ -107,6 +113,30 @@ function "team/state" {
       each as $t {
         var $mine {
           value = []
+        }
+
+        var $dests {
+          value = []
+        }
+
+        foreach ($destinations) {
+          each as $d {
+            var $dest_row {
+              value = {}|set:"channel_kind":$d.channel_kind|set:"destination":$d.destination
+            }
+
+            var $is_this_dest {
+              value = ($d.team_id == $t.id)
+            }
+
+            conditional {
+              if ($is_this_dest) {
+                array.push $dests {
+                  value = $dest_row
+                }
+              }
+            }
+          }
         }
 
         foreach ($members) {
@@ -138,7 +168,7 @@ function "team/state" {
         }
 
         array.push $out {
-          value = {}|set:"id":$t.id|set:"key":$t.key|set:"label":$t.label|set:"archived":$t.archived|set:"members":$mine
+          value = {}|set:"id":$t.id|set:"key":$t.key|set:"label":$t.label|set:"archived":$t.archived|set:"members":$mine|set:"destinations":$dests
         }
       }
     }

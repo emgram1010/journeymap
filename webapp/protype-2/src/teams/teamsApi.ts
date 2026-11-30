@@ -18,3 +18,10 @@ export const addTeamMember = (teamId: number, userId: number) =>
   xanoRequest<{already_member: boolean}>('/team/member', {method: 'POST', body: {team_id: teamId, user_id: userId}});
 export const removeTeamMember = (teamId: number, userId: number) =>
   xanoRequest<{removed: boolean}>('/team/member/remove', {method: 'POST', body: {team_id: teamId, user_id: userId}});
+export const setTeamDestination = (teamId: number, channelKind: string, destination: string) =>
+  xanoRequest<{team_id: number; channel_kind: string; destination: string; replaced: boolean}>('/team/destination', {
+    method: 'POST',
+    body: {team_id: teamId, channel_kind: channelKind, destination},
+  });
+export const removeTeamDestination = (teamId: number, channelKind: string) =>
+  xanoRequest<{removed: boolean}>('/team/destination/remove', {method: 'POST', body: {team_id: teamId, channel_kind: channelKind}});

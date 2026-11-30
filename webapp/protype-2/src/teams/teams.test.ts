@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
-import {addableMembers, checkNewTeam, memberLabel, suggestKey, teamsOf, validateKey, validateLabel, type Team} from './teamRules';
+import {addableMembers, checkNewTeam, destinationOn, memberLabel, membersWithoutAddress, suggestKey, teamsOf, validateKey, validateLabel, type Team} from './teamRules';
 
 // TEAM-1 story 01 - the teams list: create, rename, archive, add and remove members.
 
@@ -136,4 +136,95 @@ test('UT-TEAM-01-08: the Teams screen loads from the server and shows members an
 test('UT-TEAM-01-09: the error codes are catalogued', () => {
   const catalog = JSON.parse(read('webapp/protype-2/src/ops/errorCatalog.json'));
   for (const c of ['E-TEAM-001', 'E-TEAM-002', 'E-TEAM-003', 'E-TEAM-004']) assert.ok(c in catalog, c);
+});
+
+// TEAM-1 story 02 - a team's destination on each pipe.
+
+test('UT-TEAM-02-01: set a destination - pipe connected, usable id, one per (team, pipe) (T-TEAM-02-1)', () => {
+  const set = code(read(`${FN}set_destination.xs`));
+  assert.match(set, /\$db\.team\.account_id == \$input\.account_id/, 'the team is found inside the account');
+  assert.match(set, /\$db\.comm_channel\.enabled == true/, 'the pipe must be connected');
+  assert.match(set, /E-COMM-020/);
+  assert.match(set, /communication\/validate_address/, 'the same usable-id rule as addresses and routes');
+  assert.match(set, /E-COMM-022/);
+  assert.match(set, /db\.patch team_destination/, 'a second save replaces the first');
+  assert.match(set, /db\.add team_destination/);
+  assert.match(set, /team\.destination_set/);
+  assert.match(set, /team\.destination_rejected/);
+});
+
+test('UT-TEAM-02-02: remove is safe to repeat and logs only a real removal (T-TEAM-02-2)', () => {
+  const rm = code(read(`${FN}remove_destination.xs`));
+  assert.match(rm, /db\.del team_destination/);
+  assert.match(rm, /removed: \$removed/, 'answers whether anything was removed');
+  assert.ok(rm.indexOf('team.destination_removed') > rm.indexOf('if ($removed)'), 'logged only inside the removed branch');
+  assert.match(rm, /\$db\.team\.account_id == \$input\.account_id/);
+});
+
+test('UT-TEAM-02-03: one row per (team, pipe kind) and the team state carries destinations (T-TEAM-02-3)', () => {
+  const table = read('static/tables/team_destination.xs');
+  assert.match(table, /btree\|unique[^\n]*team_id[^\n]*channel_kind/);
+  assert.ok(!/slack|whatsapp|telegram/i.test(code(table)), 'no pipe has its own column');
+  const state = code(read(`${FN}state.xs`));
+  assert.match(state, /db\.query team_destination/);
+  assert.match(state, /"destinations"/);
+  assert.match(state, /\$db\.team_destination\.account_id == \$input\.account_id/);
+});
+
+test('UT-TEAM-02-04: the destination endpoints are admin only and take the account from the login (T-TEAM-02-4)', () => {
+  const eps = [
+    ['apis/team/745_team_destination_POST.xs', 'team/destination', 'team/set_destination'],
+    ['apis/team/746_team_destination_remove_POST.xs', 'team/destination/remove', 'team/remove_destination'],
+  ];
+  for (const [file, path, fn] of eps) {
+    const ep = read(file);
+    assert.match(ep, new RegExp(`query "${path}" verb=POST`), file);
+    assert.match(ep, /api_group = "journey-map"/);
+    const admin = ep.indexOf('communication/assert_admin');
+    const call = ep.indexOf(`function.run "${fn}"`);
+    assert.ok(admin > 0 && call > admin, `${file}: the admin check comes first`);
+    assert.match(ep, /account_id: \$who\.account_id/);
+    assert.ok(!/int account_id/.test(ep), 'no account input');
+  }
+});
+
+test('UT-TEAM-02-05: no pipe is named in the new team code (T-TEAM-02-5)', () => {
+  const files = ['functions/team/set_destination.xs', 'functions/team/remove_destination.xs', 'apis/team/745_team_destination_POST.xs', 'apis/team/746_team_destination_remove_POST.xs', 'static/tables/team_destination.xs', 'webapp/protype-2/src/teams/TeamsPage.tsx'];
+  for (const f of files) {
+    assert.ok(!/\b(slack|teams_pipe|whatsapp|telegram|sms|email)\b/i.test(code(read(f))), `${f} names a pipe`);
+  }
+});
+
+test('UT-TEAM-02-06: who has no address on a pipe (T-TEAM-02-6)', () => {
+  const team: Team = {
+    id: 1,
+    key: 'inventory',
+    label: 'Inventory',
+    archived: false,
+    members: [
+      {user_id: 2, name: 'Jav', role: 'admin', is_ai: false},
+      {user_id: 3, name: 'Nick', role: 'admin', is_ai: false},
+      {user_id: 9, name: 'Eli', role: 'member', is_ai: true},
+    ],
+    destinations: [{channel_kind: 'pipe_a', destination: 'C1'}],
+  };
+  const people = [
+    {user_id: 2, addresses: {pipe_a: 'U2'}},
+    {user_id: 3, addresses: {pipe_b: 'X'}},
+  ];
+  assert.equal(destinationOn(team, 'pipe_a'), 'C1');
+  assert.equal(destinationOn(team, 'pipe_b'), '');
+  assert.deepEqual(membersWithoutAddress(team, 'pipe_a', people).map((m) => m.user_id), [3], 'AI members are not listed');
+  assert.deepEqual(membersWithoutAddress(team, 'pipe_b', people).map((m) => m.user_id), [2]);
+});
+
+test('UT-TEAM-02-07: the Teams screen shows destinations and missing addresses (T-TEAM-02-7)', () => {
+  const ui = read('webapp/protype-2/src/teams/TeamsPage.tsx');
+  assert.match(ui, /data-testid="team-destinations"/);
+  assert.match(ui, /setTeamDestination/);
+  assert.match(ui, /removeTeamDestination/);
+  assert.match(ui, /membersWithoutAddress/);
+  assert.match(ui, /loadDestinationChoices/);
+  const api = read('webapp/protype-2/src/teams/teamsApi.ts');
+  for (const p of ['/team/destination', '/team/destination/remove']) assert.ok(api.includes(`'${p}'`), p);
 });

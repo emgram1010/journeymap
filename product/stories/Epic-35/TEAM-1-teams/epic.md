@@ -57,10 +57,12 @@ teams, any names, a person in several teams, an AI agent in a team.*
 | # | Story | Model |
 |---|---|---|
 | 01 | **Teams list** — create, rename, archive a team; add and remove members (people and AI members); a person can be in several teams. Settings > Teams, admin only | Sonnet |
-| 02 | **A team's destination on each pipe** — for each connected pipe, pick the team's place (a Slack channel today); the team's topics route there on that pipe; the page lists members with no address on that pipe and, where the pipe can list members, who is missing | Sonnet |
+| 02 | **A team's destination on each pipe** — for each connected pipe, pick the team's place (a Slack channel today); the page lists members with no address on that pipe. Using the place when a rule names a team is story 03 | Sonnet |
 | 03 | **Rules can name a team** — new audience `team:<key>` in the rule editor; the matcher resolves it to the team's members at the moment of the event; a team with no members falls back (R-05); the publish check refuses a rule naming an archived or unknown team | **Opus** |
 | 04 | **Support and maps** — "Why not?" shows "not in the team" and "the team is empty"; the Communication maps (M-2, M-5, M-6) and SUPPORT.md mention teams | Sonnet |
 | 05 | **Turnaround uses it** — teams Customer service and Inventory set up for the real account (founder's list), map 193's "plan admins" rules switched to `team:inventory` after the founder's yes, then Publish version by a person | Sonnet |
+
+| 08 | **Final review by a higher model** (Fable 5.2, else Opus) — read-only report on everything TEAM-1 added; fixes after the founder has read it | Fable / Opus |
 
 **Deferred:** 06 **Access by team** (who can see which maps, jobs and reports) — bigger, needs its own design and an
 Opus review. 07 **Emgram adds people to a pipe's channels itself** — per pipe (for Slack: the permission

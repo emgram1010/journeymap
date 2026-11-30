@@ -9,12 +9,18 @@ export interface TeamMember {
   is_ai: boolean;
 }
 
+export interface TeamDestination {
+  channel_kind: string;
+  destination: string;
+}
+
 export interface Team {
   id: number;
   key: string;
   label: string;
   archived: boolean;
   members: TeamMember[];
+  destinations?: TeamDestination[];
 }
 
 export const KEY_MAX = 30;
@@ -64,4 +70,23 @@ export function teamsOf(userId: number, teams: Team[]): string[] {
 
 export function memberLabel(m: TeamMember): string {
   return m.is_ai ? `${m.name} (AI member)` : m.name;
+}
+
+/** The destination a team has on one pipe, or '' when it has none. */
+export function destinationOn(team: Team, kind: string): string {
+  return team.destinations?.find((d) => d.channel_kind === kind)?.destination ?? '';
+}
+
+/**
+ * Members of the team with no address on this pipe (a notice for them cannot reach them there).
+ * `people` carries each person's addresses by pipe kind, as the Channels page already loads them.
+ * AI members are left out: they are reached inside the app, not on an outside pipe.
+ */
+export function membersWithoutAddress(
+  team: Team,
+  kind: string,
+  people: Array<{user_id: number; addresses: Record<string, string>}>,
+): TeamMember[] {
+  const byId = new Map(people.map((p) => [p.user_id, p.addresses]));
+  return team.members.filter((m) => !m.is_ai && !(byId.get(m.user_id)?.[kind] ?? '').trim());
 }
