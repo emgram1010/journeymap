@@ -1,7 +1,7 @@
 # TEAM-1 — Teams: who does what, who hears about what, and where
 
 **Epic ID:** TEAM-1
-**Status:** 📝 Approved in principle by the founder (2026-11-30, T-1 to T-4 as recommended). Nothing is built.
+**Status:** 🟢 Stories 01–04 built and live; 05 teams live, map 193 switch waits for the founder; 08 (final review by a higher model) next. (Approved 2026-11-30, T-1 to T-4.)
 **Size:** M (five MVP stories, two deferred)
 **Model:** Sonnet 5.5 by default · **Opus 5.5** for story 03 (rules that name a team) and a review after it.
 **Depends on:** COMM-1 (rules, topics, routes, Slack pipe), AIM-1 (AI members), SAFE-1 (`usr/account_rank`).
