@@ -2,7 +2,7 @@
 // address. Needs an outside pipe and a topic; until then the section says what is missing.
 import {useState} from 'react';
 import {friendlyError} from '../../xano';
-import {removeCommRoute, setCommRoute, type CommRoute, type CommTopic} from '../communicationApi';
+import {removeCommRoute, setCommRoute, type CommRoute, type CommTopic, type SlackDirectory} from '../communicationApi';
 import {validateAddress} from '../noticesModel';
 import {Problem, Section, buttonClass, ghostButtonClass, inputClass} from './Section';
 
@@ -10,11 +10,13 @@ export default function RoutesSection({
   routes,
   topics,
   outsideKinds,
+  directory,
   onChanged,
 }: {
   routes: CommRoute[];
   topics: CommTopic[];
   outsideKinds: string[];
+  directory?: SlackDirectory | null;
   onChanged: () => void;
 }) {
   const active = topics.filter((t) => !t.archived);
@@ -102,7 +104,21 @@ export default function RoutesSection({
           </div>
           <div>
             <label className="mb-1 block text-xs text-zinc-600" htmlFor="comm-route-dest">Destination</label>
-            <input id="comm-route-dest" className={inputClass} value={destination} onChange={(e) => setDestination(e.target.value)} />
+            <input
+              id="comm-route-dest"
+              className={inputClass}
+              list={effKind === 'slack' && directory?.ok ? 'comm-slack-channels' : undefined}
+              value={destination}
+              placeholder={effKind === 'slack' && directory?.ok ? 'pick a Slack channel (its id is stored)' : ''}
+              onChange={(e) => setDestination(e.target.value)}
+            />
+            {directory?.ok && (
+              <datalist id="comm-slack-channels">
+                {directory.channels.map((c) => (
+                  <option key={c.id} value={c.id}>{`#${c.name}${c.is_member ? '' : ' (invite @Emgram first)'}`}</option>
+                ))}
+              </datalist>
+            )}
           </div>
           <button type="button" className={buttonClass} disabled={busy} onClick={() => void add()}>
             Save route

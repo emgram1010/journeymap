@@ -52,7 +52,7 @@ function "communication/deliver" {
     }
 
     function.run "communication/pipe/dispatch" {
-      input = {kind: "in_app", envelope: $envelope, address: ""}
+      input = {kind: "in_app", envelope: $envelope, address: "", account_id: $v.account_id}
     } as $in_app_answer
 
     var $in_app_result {
@@ -114,25 +114,33 @@ function "communication/deliver" {
           value = $addr_row|get:"address":""
         }
 
-        var $has_addr {
-          value = $is_outside && ($addr != "")
+        // A route for this topic on this pipe names a destination. Story 07 (carried over from story 06's
+        // review): a routed topic is sent to its destination WITH OR WITHOUT a personal address (the address, when
+        // there is one, only mentions the person); the delivery row records the destination actually used; the
+        // person's own address is used only when the topic has no route.
+        db.query comm_topic_route {
+          where = $db.comm_topic_route.account_id == $v.account_id && $db.comm_topic_route.channel_kind == $ch.channel_kind && $db.comm_topic_route.topic == $v.topic
+          return = {type: "single"}
+        } as $route_row
+
+        var $destination {
+          value = ($route_row|get:"destination":"") ?? ""
+        }
+
+        var $has_target {
+          value = $is_outside && (($addr != "") || ($destination != ""))
+        }
+
+        var $recorded_to {
+          value = ($destination != "") ? $destination : $addr
         }
 
         var.update $addressed_count {
-          value = $addressed_count + ($has_addr|to_int)
+          value = $addressed_count + ($has_target|to_int)
         }
 
         conditional {
-          if ($has_addr) {
-            // A route for this topic on this pipe names a destination; the pipe decides what to do with it.
-            db.query comm_topic_route {
-              where = $db.comm_topic_route.account_id == $v.account_id && $db.comm_topic_route.channel_kind == $ch.channel_kind && $db.comm_topic_route.topic == $v.topic
-              return = {type: "single"}
-            } as $route_row
-
-            var $destination {
-              value = $route_row|get:"destination":""
-            }
+          if ($has_target) {
 
             var $ch_envelope {
               value = $envelope|set:"destination":$destination
@@ -156,7 +164,7 @@ function "communication/deliver" {
                 group {
                   stack {
                     function.run "communication/pipe/dispatch" {
-                      input = {kind: $ch.channel_kind, envelope: $ch_envelope, address: $addr}
+                      input = {kind: $ch.channel_kind, envelope: $ch_envelope, address: $addr, account_id: $v.account_id}
                     } as $dispatched
 
                     var.update $answer {
@@ -182,7 +190,7 @@ function "communication/deliver" {
                 account_id     : $v.account_id
                 notification_id: $v.id
                 channel_kind   : $ch.channel_kind
-                address        : $addr
+                address        : $recorded_to
                 attempt        : $attempt
                 result         : $result
                 external_id    : $answer.message_id

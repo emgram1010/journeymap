@@ -56,6 +56,26 @@ function "communication/channels_state" {
 
         }
 
+        // Story 07: a pipe that holds a sealed key but is switched off needs reconnecting (the key was refused
+        // or an admin has not switched it back on). Only the plain facts are read: the key itself never is.
+        db.query comm_channel_secret {
+          where = $db.comm_channel_secret.account_id == $input.account_id && $db.comm_channel_secret.channel_kind == $k.kind
+          return = {type: "single"}
+          output = ["id", "team_name"]
+        } as $secret_row
+
+        var $has_secret {
+          value = ((($secret_row|get:"id":0) ?? 0) > 0)
+        }
+
+        var $workspace {
+          value = ($secret_row|get:"team_name":"") ?? ""
+        }
+
+        var $needs_reconnect {
+          value = $has_secret && ($connected == false)
+        }
+
         db.query notification_delivery {
           where = $db.notification_delivery.account_id == $input.account_id && $db.notification_delivery.channel_kind == $k.kind
           return = {type: "count"}
@@ -66,7 +86,7 @@ function "communication/channels_state" {
         }
 
         array.push $channels {
-          value = {kind: $k.kind, label: $k.label, always_on: $k.always_on, outside: $k.outside, connected: $connected, has_history: $has_history, deliveries: $delivery_count}
+          value = {kind: $k.kind, label: $k.label, always_on: $k.always_on, outside: $k.outside, connected: $connected, has_history: $has_history, deliveries: $delivery_count, needs_reconnect: $needs_reconnect, workspace: $workspace}
         }
       }
     }

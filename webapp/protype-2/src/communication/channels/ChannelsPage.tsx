@@ -10,6 +10,8 @@ import {
   getCommRoutes,
   getCommSettings,
   getCommTopics,
+  getSlackDirectory,
+  type SlackDirectory,
   type CommChannel,
   type CommPerson,
   type CommRoute,
@@ -18,6 +20,7 @@ import {
 import type {Policy} from '../policyRules';
 import PeopleSection from './PeopleSection';
 import PipesSection from './PipesSection';
+import SlackSection from './SlackSection';
 import PoliciesSection from './PoliciesSection';
 import RoutesSection from './RoutesSection';
 import {Problem} from './Section';
@@ -30,6 +33,7 @@ interface Loaded {
   outsideKinds: string[];
   topics: CommTopic[];
   routes: CommRoute[];
+  directory: SlackDirectory | null;
 }
 
 export default function ChannelsPage() {
@@ -45,7 +49,11 @@ export default function ChannelsPage() {
         getCommTopics(true),
         getCommRoutes(),
       ]);
+      // The pick-lists come from the connected Slack; a failure there never blanks the page.
+      const slackOn = channels.channels.some((c) => c.kind === 'slack' && c.connected);
+      const directory = slackOn ? await getSlackDirectory().catch(() => null) : null;
       setData({
+        directory,
         policy: settings.policy,
         channels: channels.channels,
         people: people.people,
@@ -82,8 +90,9 @@ export default function ChannelsPage() {
           <PoliciesSection policy={data.policy} people={data.people} onSaved={(policy) => setData((d) => (d ? {...d, policy} : d))} />
           <TopicsSection topics={data.topics} onChanged={() => void load()} />
           <PipesSection channels={data.channels} />
-          <PeopleSection people={data.people} outsideKinds={data.outsideKinds} onChanged={() => void load()} />
-          <RoutesSection routes={data.routes} topics={data.topics} outsideKinds={data.outsideKinds} onChanged={() => void load()} />
+          <SlackSection channel={data.channels.find((c) => c.kind === 'slack')} onChanged={() => void load()} />
+          <PeopleSection people={data.people} outsideKinds={data.outsideKinds} directory={data.directory} onChanged={() => void load()} />
+          <RoutesSection routes={data.routes} topics={data.topics} outsideKinds={data.outsideKinds} directory={data.directory} onChanged={() => void load()} />
         </>
       )}
     </div>

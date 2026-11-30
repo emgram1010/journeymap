@@ -1,6 +1,6 @@
 # US-COMM-1-07 — The Slack pipe (outgoing only)
 
-**Epic:** COMM-1 · **Size:** M · **Model:** Sonnet 5.5, Opus review · **Status:** 📋 Not built
+**Epic:** COMM-1 · **Size:** M · **Model:** Sonnet 5.5, Opus review · **Status:** ✅ Built and live on Xano (2026-11-30). Frontend build not uploaded yet; Opus review not done
 **Depends on:** stories 06, 08, 09 (built last on purpose). Decisions D-1, D-2, D-4, D-7.
 **Outward actions, each needs the founder's yes:** creating the Slack app, saving its key, sending any real message.
 
@@ -135,3 +135,27 @@ The founder created the Slack app and stored its bot token in Xano workspace 1 a
 - The three temporary check functions were deleted. No token value was printed, logged or returned.
 
 **Design difference to settle when building:** the story designs one sealed key per account (`comm_channel_secret`, D-7). The key is now one workspace environment variable, which serves ONE Slack workspace for the whole Emgram instance. Fine for the first account; a second account with its own Slack needs the sealed per-account store. Recommendation: build the pipe to read the per-account sealed key, and seed account 2's from the env variable once.
+
+## Build notes (2026-11-30, Sonnet 5.5)
+
+- **Table:** `comm_channel_secret` (201): the sealed key (JWE, same pattern as `copilot/login_seal`), workspace name and bot id. One row per account and pipe.
+- **Functions (live):** `pipe/slack/call` (the only place the key is opened), `send`, `connect`, `disconnect`, `test`, `directory`, plus `worker_retry_sends`. Changed: `pipe_kinds` (Slack entry, `auto_retry`), `pipe/dispatch` (Slack branch, takes the account), `deliver` and `retry_delivery` (route semantics, target = destination else address, the row records where it went), `channels_state` (needs reconnecting + workspace), `worker_run` (retry part).
+- **Endpoints (live, admin only, journey-map group):** `communication/slack/connect`, `/disconnect`, `/test`, `/directory`.
+- **Screen:** `channels/SlackSection.tsx` (Connect with a pasted key or "Use the key saved on the server", Replace, Send test to me, Disconnect, state "Connected to jobs / Needs reconnecting"), with pick-lists (datalist) for Slack people and channels in People and Topic routes. **Built and zipped, not yet uploaded.**
+- **Decisions made:** (1) the key can come from the server's saved variable (`SLACK_BOT_TOKEN`) so it is never pasted; it is still sealed per account. (2) A new error code E-COMM-026 "Slack needs reconnecting" (E-COMM-025 was already the topic code). (3) The plug-in gate test now allows a pipe's name in its own folder, the registry and its own settings doors only. (4) Auto-retry is a registry property, so the worker names no pipe.
+- Routed topics: sent to the destination with or without a personal address (the address only mentions the person); the delivery row records the destination. One message per notification (so one per recipient), each mentioning its recipient: not one shared message per event. Recorded as the settled meaning of story 06's review finding 1.
+
+## Test Results (2026-11-30)
+
+- `slackPipe.test.ts` 14 of 14; whole `npm test` 1578 of 1578; `tsc` clean.
+- **Live, on test account 3, against the real Slack workspace "jobs" (test channel #emgram-test and a DM to Jav):**
+  - a made-up key and a wrong-shaped key: refused in plain words (E-COMM-021), nothing stored.
+  - connect with the server's key: stored sealed (281 characters, "eyJ", no "xoxb" in it); the event holds only the workspace name and flags.
+  - Send test: reached only the admin's own Slack (a user with no address was refused, E-COMM-022).
+  - Routed topic "stock" to #emgram-test: posted, the recipient mentioned; a second message for the same job landed as a reply in the first message's thread (thread root kept in the delivery row); a topic with no route went as a direct message to Jav.
+  - Corrupted key (stand-in for a revoked one): the pipe switched itself off with exactly ONE `channel.needs_reconnect` event; the state read "needs reconnecting"; Replace overwrote the bad key and switched it back on.
+  - Retries: a failed 2nd attempt older than 5 minutes was retried by the worker (a threaded post); a failed 4th attempt was marked gave up ONCE (a second worker run did nothing); the in-app notice was untouched.
+  - Disconnect: the key row was deleted, sends refused (E-COMM-020), a second press did nothing new.
+  - No event in the whole account contained the token.
+- **Slack messages left behind** (cannot be deleted by me): about five posts in #emgram-test and three direct messages to Jav, all clearly test text.
+- **Not tested:** the screen in a browser; an HTTP call as a non-admin (the endpoints call `communication/assert_admin` first, like the others); Slack really rate-limiting; two accounts with different Slack workspaces (the server key serves one workspace; each account has its own sealed row); the account-level quiet-hours and hourly-cap holding (settings exist, holding is not built; the retry path does not apply them); the full path from a real step event to a Slack message (the staged notices went through `deliver` directly).

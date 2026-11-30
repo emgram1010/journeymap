@@ -143,6 +143,8 @@ export interface CommChannel {
   connected: boolean;
   has_history: boolean;
   deliveries: number;
+  needs_reconnect?: boolean;
+  workspace?: string;
 }
 
 export const getCommChannels = () => xanoRequest<{channels: CommChannel[]}>('/communication/channels');
@@ -190,3 +192,20 @@ export const removeCommRoute = (channelKind: string, topic: string) =>
     method: 'POST',
     body: {channel_kind: channelKind, topic, correlation_id: newCorrelationId()},
   });
+
+/** Story 07 - the Slack pipe. The key is sent once (or the server's saved key is used) and is never read back. */
+export interface SlackDirectory {
+  ok: boolean;
+  error: string;
+  people: Array<{id: string; name: string; handle: string}>;
+  channels: Array<{id: string; name: string; is_private: boolean; is_member: boolean}>;
+}
+export const connectSlack = (opts: {key?: string; useServerKey?: boolean}) =>
+  xanoRequest<{connected: boolean; workspace: string; replaced: boolean}>('/communication/slack/connect', {
+    method: 'POST',
+    body: {key: opts.key ?? '', use_server_key: opts.useServerKey === true},
+  });
+export const disconnectSlack = () =>
+  xanoRequest<{disconnected: boolean; key_destroyed: boolean}>('/communication/slack/disconnect', {method: 'POST', body: {}});
+export const sendSlackTest = () => xanoRequest<{ok: boolean; message: string}>('/communication/slack/test', {method: 'POST', body: {}});
+export const getSlackDirectory = () => xanoRequest<SlackDirectory>('/communication/slack/directory');

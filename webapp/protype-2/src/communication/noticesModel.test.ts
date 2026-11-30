@@ -64,9 +64,15 @@ for (const c of fixtures.people_cases) {
 test('UT-COMM-06-B: T-COMM-GATE-1 - no pipe name appears in the core', () => {
   // A pipe's kind (slack and any later one) is named only in communication/pipe/*, its own screen and its tests.
   // in_app is the one kind the core knows (it is the base every other pipe falls back to).
+  // Story 07 refines the rule exactly as the plug-in rule says: a pipe is named in its own folder, in the ONE registry
+  // (pipe_kinds.xs, one entry per pipe) and in its own settings doors (apis/communication/<n>_communication_<pipe>_*.xs).
+  const own = (f: string) => {
+    const n = f.replace(/\\/g, '/');
+    return n.includes('/communication/pipe/') || n.endsWith('/functions/communication/pipe_kinds.xs') || /\/apis\/communication\/\d+_communication_slack_/.test(n);
+  };
   const core = walk(path.join(ROOT, 'functions/communication'))
-    .filter((f) => !f.replace(/\\/g, '/').includes('/communication/pipe/'))
-    .concat(walk(path.join(ROOT, 'apis/communication')));
+    .concat(walk(path.join(ROOT, 'apis/communication')))
+    .filter((f) => !own(f));
   for (const f of core) {
     const src = fs.readFileSync(f, 'utf8').replace(/\/\/[^\n]*/g, '');
     assert.ok(!/\b(slack|teams|whatsapp|sms|email_pipe)\b/i.test(src), `${path.basename(f)} names an outside pipe`);

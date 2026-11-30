@@ -36,6 +36,10 @@ function "communication/worker_run" {
       value = {expired: 0}
     }
 
+    var $retry {
+      value = {retried: 0, gave_up: 0}
+    }
+
     try_catch {
       try {
         group {
@@ -102,6 +106,29 @@ function "communication/worker_run" {
       }
     }
 
+    // Story 07: outside sends that failed are tried again after 1, 5 and 15 minutes, then marked gave up.
+    try_catch {
+      try {
+        group {
+          stack {
+            function.run "communication/worker_retry_sends" {
+              input = {correlation_id: $run_id}
+            } as $retry_out
+
+            var.update $retry {
+              value = $retry_out
+            }
+          }
+        }
+      }
+
+      catch {
+        array.push $failed_parts {
+          value = "retry_sends"
+        }
+      }
+    }
+
     var $failed_count {
       value = $failed_parts|count
     }
@@ -147,10 +174,10 @@ function "communication/worker_run" {
         severity      : "info"
         correlation_id: $run_id
         message       : "Communication worker ran."
-        metadata      : {matched: $drain.matched, match_failed: $drain.failed, exceptions_rematched: $drain.exceptions_rematched, escalated: $esc.escalated, nobody_acted: $esc.nobody_acted, expired: $exp.expired, failed_parts: $failed_parts}
+        metadata      : {matched: $drain.matched, match_failed: $drain.failed, exceptions_rematched: $drain.exceptions_rematched, escalated: $esc.escalated, nobody_acted: $esc.nobody_acted, expired: $exp.expired, retried: $retry.retried, gave_up: $retry.gave_up, failed_parts: $failed_parts}
       }
     } as $_heartbeat
   }
 
-  response = {run_id: $run_id, drain: $drain, escalate: $esc, expire: $exp, failed_parts: $failed_parts}
+  response = {run_id: $run_id, drain: $drain, escalate: $esc, expire: $exp, retry: $retry, failed_parts: $failed_parts}
 }

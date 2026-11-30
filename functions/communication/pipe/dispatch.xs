@@ -8,6 +8,7 @@ function "communication/pipe/dispatch" {
     text kind
     json envelope
     text address?
+    int account_id?
   }
 
   stack {
@@ -23,6 +24,27 @@ function "communication/pipe/dispatch" {
 
         var.update $answer {
           value = $sent
+        }
+      }
+
+      elseif ($input.kind == "slack") {
+        // The account is needed to find the sealed key; a missing one is a refusal, never a guess.
+        conditional {
+          if ($input.account_id > 0) {
+            function.run "communication/pipe/slack/send" {
+              input = {account_id: $input.account_id, envelope: $input.envelope, address: $input.address, correlation_id: ""}
+            } as $slack_sent
+
+            var.update $answer {
+              value = $slack_sent
+            }
+          }
+
+          else {
+            var.update $answer {
+              value = {ok: false, message_id: "", reason: "Slack needs to know which account this is for."}
+            }
+          }
         }
       }
 

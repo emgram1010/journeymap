@@ -3,17 +3,19 @@
 // An address is an id on the pipe (never a link); it is checked here first and again on the server.
 import {useState} from 'react';
 import {friendlyError} from '../../xano';
-import {removeCommAddress, setCommAddress, type CommPerson} from '../communicationApi';
+import {removeCommAddress, setCommAddress, type CommPerson, type SlackDirectory} from '../communicationApi';
 import {validateAddress} from '../noticesModel';
 import {Problem, Section, buttonClass, ghostButtonClass, inputClass} from './Section';
 
 export default function PeopleSection({
   people,
   outsideKinds,
+  directory,
   onChanged,
 }: {
   people: CommPerson[];
   outsideKinds: string[];
+  directory?: SlackDirectory | null;
   onChanged: () => void;
 }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -73,6 +75,13 @@ export default function PeopleSection({
           No outside pipe is connected yet, so there are no addresses to set. Everyone is told in the app.
         </p>
       )}
+      {directory?.ok && (
+        <datalist id="comm-slack-people">
+          {directory.people.map((sp) => (
+            <option key={sp.id} value={sp.id}>{`${sp.name} (@${sp.handle})`}</option>
+          ))}
+        </datalist>
+      )}
       <ul className="divide-y divide-zinc-100 rounded border border-zinc-200">
         {people.map((p) => (
           <li key={p.user_id} className="space-y-2 px-3 py-2" data-testid="comm-person">
@@ -99,8 +108,9 @@ export default function PeopleSection({
                       <input
                         id={`comm-addr-${k}`}
                         className={inputClass}
+                        list={kind === 'slack' && directory?.ok ? 'comm-slack-people' : undefined}
                         value={current(p, kind)}
-                        placeholder="not set"
+                        placeholder={kind === 'slack' && directory?.ok ? 'pick a Slack person (their id is stored)' : 'not set'}
                         onChange={(e) => setDrafts((d) => ({...d, [k]: e.target.value}))}
                       />
                     </div>

@@ -117,7 +117,11 @@ function "communication/retry_delivery" {
     } as $pipe_on
 
     var $can_send {
-      value = ($pipe_on > 0) && ($addr != "")
+      value = ($pipe_on > 0) && (($addr != "") || ($destination != ""))
+    }
+
+    var $recorded_to {
+      value = ($destination != "") ? $destination : $addr
     }
 
     var $cannot_msg {
@@ -148,7 +152,7 @@ function "communication/retry_delivery" {
                 account_id     : $input.account_id
                 notification_id: $input.notification_id
                 channel_kind   : $input.channel_kind
-                address        : $addr
+                address        : $recorded_to
                 attempt        : $next_attempt
                 result         : "sending"
                 external_id    : ""
@@ -208,7 +212,7 @@ function "communication/retry_delivery" {
         group {
           stack {
             function.run "communication/pipe/dispatch" {
-              input = {kind: $input.channel_kind, envelope: $envelope, address: $addr}
+              input = {kind: $input.channel_kind, envelope: $envelope, address: $addr, account_id: $input.account_id}
             } as $dispatched
 
             var.update $answer {

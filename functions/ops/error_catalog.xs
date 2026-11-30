@@ -570,6 +570,26 @@ function "ops/error_catalog" {
           severity     : "info"
           fix_hint     : "An admin connects the pipe first (Settings, Channels). In-app needs no address."
         }
+        |set:"E-COMM-021":{
+          code         : "E-COMM-021"
+          feature      : "COMM-1"
+          user_message : "Slack did not accept that key."
+          what_happened: "An admin tried to connect Slack with a key Slack refused, or the server's saved key is missing."
+          likely_cause : "The wrong token was pasted (it must be the Bot User OAuth Token, starting xoxb-), it was revoked, or the app was uninstalled."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Copy the Bot User OAuth Token again from the Slack app page and press Connect."
+        }
+        |set:"E-COMM-026":{
+          code         : "E-COMM-026"
+          feature      : "COMM-1"
+          user_message : "Slack needs reconnecting."
+          what_happened: "Slack refused the saved key while sending, so the Slack pipe was switched off. Notices still arrive in the app."
+          likely_cause : "The key was revoked or the app was uninstalled or reinstalled in Slack."
+          owner        : "user"
+          severity     : "error"
+          fix_hint     : "An admin presses Replace in Settings > Channels > Slack with the new Bot User OAuth Token."
+        }
         |set:"E-COMM-022":{
           code         : "E-COMM-022"
           feature      : "COMM-1"
