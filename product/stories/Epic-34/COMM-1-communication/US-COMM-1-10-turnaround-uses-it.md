@@ -137,3 +137,10 @@ Worth knowing: 193's published version 4 has an exception link from s3 to map 22
 Founder pressed Publish version on map 193: **version 5** (id 78, 11 rules, readiness ready, same 8 stages, same durations, same exception link s3 to map 224 as v4). Checked: no job is on v5 yet (running jobs stay on v4, so older jobs follow R-03 by design); Communication is still OFF for account 2 (policy `enabled: false`); no notification exists for account 2. Plan 146 and existing plans were not touched.
 
 **Still to do (founder's call):** switch Communication on for account 2 (Settings > Channels, choose a fallback person); then the first new job on v5 exercises the two exception rules and the running-long rule for real. T-COMM-10-5 (tasks and estimate): v4 and v5 snapshots carry identical cells and durations.
+
+## Real end-to-end test (2026-11-30, founder's yes)
+
+On the founder's account: Slack connected (server key), Jav's Slack address set, topic "schedule" routed to #emgram-test, Communication switched ON (fallback Jav). Job 700 "E2E test - ignore (communication)" on map 193 v5, step s1 on a new day (300, 30 Nov) the founder published to live.
+- I recorded start, then blocked (as Jav). The scheduled worker matched it within its minute to the "Step blocked" rule; the audience (plan admins minus the actor) was Nick: one in-app notice for him, and the routed Slack post to #emgram-test (no mention: Nick has no Slack address). Notice to Slack: under 10 seconds.
+- The founder clicked the Slack message's Open link (APP_BASE_URL is set) and unblocked the step in the app; the worker closed the notice as **acted**.
+- Afterwards: Communication switched OFF for the account, Slack disconnected (sealed key destroyed), the test route and address removed, the notice and its trace and delivery rows deleted. **Left for the founder to delete in the app:** job 700 and day 300 (with job 695, day 299 and map 398 from the rehearsal).
