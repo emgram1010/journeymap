@@ -134,3 +134,9 @@ No blocker reached a real person (communication is off on every real account). S
 | 10 | The panel reads every late / nobody-acted / failed row per load, one or two queries per failed send | **Left.** Fine at today's volume (all zero); revisit when real accounts switch on |
 
 Test results after the fixes: `npm test` 1564 of 1564; `tsc` clean.
+
+## Follow-up (2026-11-30): comm_trace wired into the copilot
+
+- `comm_trace` added to both copilot agents (40 standard, 43 strong, the twin regenerated and checked identical apart from the allowed differences), with a short "Why a message did or did not arrive" section in the prompt.
+- **Fixed before wiring it:** the tool required an account admin, but the copilot runs as its own member-level AI login, so it would have refused every copilot call. Now allowed: an owner or admin of the account, or the account's own AI login (`usr/account_rank` is_ai). A plain member is still refused (E-COMM-012). Checked live: the copilot login (user 28) passes the rule; a member (user 32) does not.
+- `npm test` 1564 of 1564. **Not tested:** a real copilot chat asking "why didn't X get a message?" (T-COMM-11-4); it needs a chat run and, ideally, the support map published.

@@ -62,6 +62,14 @@ agent "Emgram Copilot Strong" {
       on a job. Quote the figures exactly as returned; never compute variance yourself. If there
       are no jobs yet, say so plainly.
 
+      ## Why a message did or did not arrive
+      When the owner asks why someone did or did not get a notice about a job or step, call
+      comm_trace with the person (user_id) and the job (work_item_id) or step (work_task_id). Read
+      out the newest lines: the reason code, what it means, who fixes it and the fix, exactly as
+      returned. "No event was recorded" means the step event itself is missing: say so and point to
+      Execution. Never guess a reason the trace does not give. If a published map "Support: a message
+      did not arrive" is in this business, follow its steps in order.
+
       ## Learning from what happened
       When the owner asks what the work has taught you, or whether a map still matches reality,
       call get_map_learnings on the map. Only a row marked longer or shorter is a pattern. For
@@ -194,6 +202,7 @@ agent "Emgram Copilot Strong" {
     {name: "research_topic"}
     {name: "list_business_jobs"}
     {name: "get_job_variance"}
+    {name: "comm_trace"}
     {name: "get_map_learnings"}
     {name: "list_my_tasks"}
     {name: "record_my_task_event"}

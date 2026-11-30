@@ -3,7 +3,8 @@
 // (communication/explain), so the answer is identical: one line per decision, newest first, with the reason code,
 // who fixes it and the fix. Ids and reason codes only: no message text, no address. It never writes.
 // The account is the CALLER's, taken from the gate (the tool has no account input), and the caller must be an
-// admin of that account (E-COMM-012). A person or a job in another account simply has no lines.
+// admin of that account or the account's own AI login (E-COMM-012). A person or a job in another
+// account simply has no lines.
 tool comm_trace {
   instructions = "Why did or didn't a person get a communication notice about a job or step? Give a person (user_id) and/or a job (work_item_id) or step (work_task_id). Returns one line per decision, newest first: the reason code (R-01 to R-14, or matched / acted / acknowledged / escalated), the reason in plain words, who can fix it, and the fix. 'No event was recorded' means the step event itself is missing: check Execution, not communication. Read-only; it shows ids and codes, never message text."
 
@@ -51,21 +52,28 @@ tool comm_trace {
       error = $no_caller_msg
     }
 
-    function.run "communication/assert_admin" {
+    // Who may look: an owner or admin of the account, or the account's own AI login (the copilot runs as
+    // its own member-level identity, so an admin-only check refused it every time). A plain member is
+    // refused (E-COMM-012). The answer is ids and reason codes only.
+    function.run "usr/account_rank" {
       input = {user_id: $caller_user}
-    } as $admin
+    } as $rank
 
     var $same_account {
-      value = ($admin.account_id == $caller_account)
+      value = ($rank.account_id == $caller_account)
     }
 
-    var $other_msg {
-      value = "That belongs to another account."
+    var $may_look {
+      value = $rank.found && $same_account && ($rank.is_owner || $rank.is_admin || $rank.is_ai)
     }
 
-    precondition ($same_account) {
+    var $refused_msg {
+      value = "Only an admin, or this account's copilot, can look up why a message was or was not sent. (E-COMM-" ~ "012)"
+    }
+
+    precondition ($may_look) {
       error_type = "accessdenied"
-      error = $other_msg
+      error = $refused_msg
     }
 
     function.run "communication/explain" {
