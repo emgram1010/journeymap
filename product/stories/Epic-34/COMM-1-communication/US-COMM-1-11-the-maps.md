@@ -1,6 +1,6 @@
 # US-COMM-1-11 — The maps: architecture, action, knowledge and support
 
-**Epic:** COMM-1 · **Size:** M · **Model:** Haiku 5.5 or Sonnet 5.5 · **Status:** 🟡 Drafts built and corrected (2026-11-30); the founder reads and publishes; the 382 to 383 link is a founder step
+**Epic:** COMM-1 · **Size:** M · **Model:** Haiku 5.5 or Sonnet 5.5 · **Status:** ✅ Done 2026-11-30: 381 to 386 published by the founder; 387 (placeholder) and 298 (Slack, waits for story 07) stay drafts
 **Depends on:** MAPKIND-1 (Action and Knowledge kinds). Content can be drafted any time; publish after story 09.
 **Read with:** `MAPS.md` (the list and the outline of each map).
 
@@ -107,3 +107,7 @@ Map 386 (Support) was published by the founder. Frontend build 14 is live (found
 - **Left as they were:** 299, 300 and 301 (the Bookings posts) are still in architecture 31 although their parent 298 moved. They are timed reports, out of scope; they can follow when story 07 comes.
 - **Side effect to know:** the copilot is pinned to one business at a time, so it reads these maps only in a chat pinned to the "Emgram-Communication" business, not in a chat about Blooming. A support question asked inside Blooming still gets `comm_trace` but will not follow map 386. If the founder wants that, the support map would need to be copied into the Blooming business (a later decision).
 - Helper function deleted.
+
+## Published (2026-11-30)
+
+Checked live: maps 381, 382, 383, 384, 385 and 386 are **active** (published by the founder). 387 (placeholder) and 298 (Slack channels) are still drafts, as intended. T-COMM-11-4 (a real copilot chat that follows 386) is the one test not run: see the notes above.
