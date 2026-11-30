@@ -125,3 +125,13 @@ Scenario: disconnect
 | T-COMM-07-9 | No customer detail in any sent body |
 | T-COMM-07-10 | Disconnect destroys the secret, keeps addresses |
 | T-COMM-07-11 | T-COMM-GATE-1 still passes |
+
+## Slack connection proven (2026-11-30)
+
+The founder created the Slack app and stored its bot token in Xano workspace 1 as the environment variable `SLACK_BOT_TOKEN` (never pasted in chat; read only server-side).
+- App "Emgram" in workspace "jobs"; bot user `U0CMRGZ319T` ("emgram"). Scopes: chat:write, im:write, users:read, channels:read, groups:read. No user scopes, events, slash commands or interactivity.
+- `auth.test` ok. `conversations.list` (private) found `#emgram-test` = `C0CN0HJPHKN`, bot a member. `users.list` returns the five people (Jav = `U0BS15T9NBC`).
+- **Sent with the founder's yes:** one DM to Jav (`conversations.open` + `chat.postMessage`, ok) and one message to #emgram-test (ok). Both say they are a one-time setup check.
+- The three temporary check functions were deleted. No token value was printed, logged or returned.
+
+**Design difference to settle when building:** the story designs one sealed key per account (`comm_channel_secret`, D-7). The key is now one workspace environment variable, which serves ONE Slack workspace for the whole Emgram instance. Fine for the first account; a second account with its own Slack needs the sealed per-account store. Recommendation: build the pipe to read the per-account sealed key, and seed account 2's from the env variable once.
