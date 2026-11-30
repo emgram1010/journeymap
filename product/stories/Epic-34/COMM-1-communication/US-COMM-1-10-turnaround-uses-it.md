@@ -144,3 +144,11 @@ On the founder's account: Slack connected (server key), Jav's Slack address set,
 - I recorded start, then blocked (as Jav). The scheduled worker matched it within its minute to the "Step blocked" rule; the audience (plan admins minus the actor) was Nick: one in-app notice for him, and the routed Slack post to #emgram-test (no mention: Nick has no Slack address). Notice to Slack: under 10 seconds.
 - The founder clicked the Slack message's Open link (APP_BASE_URL is set) and unblocked the step in the app; the worker closed the notice as **acted**.
 - Afterwards: Communication switched OFF for the account, Slack disconnected (sealed key destroyed), the test route and address removed, the notice and its trace and delivery rows deleted. **Left for the founder to delete in the app:** job 700 and day 300 (with job 695, day 299 and map 398 from the rehearsal).
+
+## Configured for real use (2026-11-30, founder's direction)
+
+- Founder: the turnaround process goes to Slack channel **#item-turnaround** (C0CNXPAGPL0, public; the Emgram bot is already a member).
+- Done on account 2: Slack connected (server key); topics **stock** and **schedule** created; both routed on Slack to #item-turnaround. Map 193's rules use only these two topics, so every turnaround notice that goes to Slack lands there, mentioning the person when they have a Slack address.
+- Map 298 (Slack channels) corrected: its Dispatch and Inventory cells no longer claim these topics.
+- **Not yet switched on:** Communication is still OFF on account 2, and no person has a Slack address yet. Until it is switched on (Settings > Channels, with a fallback person), nothing is sent.
+- **Known limit:** routes are per topic, not per map. If another process later uses "stock" or "schedule", its notices would also land in #item-turnaround; give that process its own topic.
