@@ -13,6 +13,11 @@
 // Stage order is the job's task order (log/stage_progress: tasks are created in version stage order, so
 // task id order IS stage order). An unknown audience returns nobody; the caller then uses the fallback.
 // target_missing: the audience is next/previous and this job has no such stage (first / last): R-14.
+//
+// TEAM-1 story 03:
+//   team:<key>              the members of that team in the JOB's account, as they are at this moment. A team
+//                           that does not exist or is archived gives nobody (team_usable false), so the caller
+//                           uses the fallback person (R-05), exactly like an empty team.
 function "communication/resolve_audience" {
   input {
     int work_task_id filters=min:1
@@ -325,6 +330,79 @@ function "communication/resolve_audience" {
       }
     }
 
+    // ── a team: its members at this moment (TEAM-1 story 03) ─────────────────
+    var $is_team {
+      value = ("/^team:/"|regex_matches:$input.audience)
+    }
+
+    var $team_key {
+      value = $input.audience|replace:"team:":""
+    }
+
+    var $team_id {
+      value = 0
+    }
+
+    var $team_usable {
+      value = false
+    }
+
+    var $team_member_count {
+      value = 0
+    }
+
+    conditional {
+      if ($is_team) {
+        db.query team {
+          where = $db.team.account_id == $job.account_id && $db.team.key == $team_key
+          return = {type: "single"}
+        } as $team_row
+
+        var $found_team_id {
+          value = (($team_row|get:"id":0) ?? 0)
+        }
+
+        var $found_archived {
+          value = (($team_row|get:"archived":false) ?? false)
+        }
+
+        var $usable_here {
+          value = ($found_team_id > 0) && ($found_archived != true)
+        }
+
+        var.update $team_usable {
+          value = $usable_here
+        }
+
+        conditional {
+          if ($usable_here) {
+            var.update $team_id {
+              value = $found_team_id
+            }
+
+            db.query team_member {
+              where = $db.team_member.team_id == $found_team_id && $db.team_member.account_id == $job.account_id
+              sort = {team_member.id: "asc"}
+              return = {type: "list"}
+              output = ["user_id"]
+            } as $team_members
+
+            foreach ($team_members) {
+              each as $tm {
+                array.push $candidate_ids {
+                  value = $tm.user_id
+                }
+              }
+            }
+
+            var.update $team_member_count {
+              value = $team_members|count
+            }
+          }
+        }
+      }
+    }
+
     // Tenancy: only users of the job's own account survive, whatever a link points at.
     db.query user {
       where = $db.user.id in $candidate_ids && $db.user.account_id == $job.account_id
@@ -347,5 +425,6 @@ function "communication/resolve_audience" {
   }
 
   // target_missing: the audience is the next/previous step and this job has none (first / last stage).
-  response = {target_missing: $target_missing, people: $people, stage_key: $task.stage_key, target_stage_key: $want_stage, account_id: $job.account_id}
+  // team_id / team_usable / team_member_count: set only for a team audience (story 03), for the trace and support.
+  response = {target_missing: $target_missing, people: $people, stage_key: $task.stage_key, target_stage_key: $want_stage, account_id: $job.account_id, is_team: $is_team, team_key: $team_key, team_id: $team_id, team_usable: $team_usable, team_member_count: $team_member_count}
 }

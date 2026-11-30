@@ -123,8 +123,14 @@ function "communication/validate_rule" {
       value = ($trigger == "exception.raised" && ($reason_code == "waiting_on_someone" || $reason_code == "missing_information" || $reason_code == "something_went_wrong" || $reason_code == "other"))
     }
 
+    // TEAM-1 story 03: or a team, written team:<key> (the team's fixed id). Only the SHAPE is checked here;
+    // whether the team exists and is active is the publish check's job (gate_findings) and the matcher's.
+    var $audience_is_team {
+      value = ("/^team:[a-z0-9][a-z0-9-]{0,29}$/"|regex_matches:$audience)
+    }
+
     var $audience_ok {
-      value = ($audience == "step_performer" || $audience == "next_step_performer" || $audience == "previous_step_performer" || $audience == "plan_admins")
+      value = ($audience == "step_performer" || $audience == "next_step_performer" || $audience == "previous_step_performer" || $audience == "plan_admins" || $audience_is_team)
     }
 
     var $action_ok {

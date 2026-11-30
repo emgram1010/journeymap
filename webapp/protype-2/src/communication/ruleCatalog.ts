@@ -20,6 +20,18 @@ export const TRIGGERS = [
 
 export const AUDIENCES = ['step_performer', 'next_step_performer', 'previous_step_performer', 'plan_admins'] as const;
 
+/**
+ * TEAM-1 story 03 - a rule may also name a TEAM: `team:<key>`, where key is the team's fixed id (Settings > Teams).
+ * Not part of AUDIENCES on purpose: that list is the fixed, catalogued set; a team key is the account's own data.
+ * The validator only checks the shape; whether the team exists and is active is checked at Publish version
+ * (gate_findings) and again at match time (a missing or archived team tells nobody, so the fallback is used).
+ */
+export const TEAM_AUDIENCE_PREFIX = 'team:';
+const TEAM_AUDIENCE_PATTERN = /^team:[a-z0-9][a-z0-9-]{0,29}$/;
+export const isTeamAudience = (a: string): boolean => TEAM_AUDIENCE_PATTERN.test(a);
+export const teamAudience = (key: string): string => `${TEAM_AUDIENCE_PREFIX}${key}`;
+export const teamKeyOf = (a: string): string => (isTeamAudience(a) ? a.slice(TEAM_AUDIENCE_PREFIX.length) : '');
+
 export const ACTIONS = ['resolve_block', 'start_step', 'decide_exception', 'review', 'acknowledge'] as const;
 
 export const URGENCIES = ['now', 'today', 'this_week'] as const;
@@ -67,7 +79,14 @@ const ACTION_LABELS: Record<string, string> = {
 const URGENCY_LABELS: Record<string, string> = {now: 'now', today: 'today', this_week: 'this week'};
 
 export const triggerLabel = (t: string): string => TRIGGER_LABELS[t] ?? '…';
-export const audienceLabel = (a: string): string => AUDIENCE_LABELS[a] ?? '…';
+/** `teamLabels` maps a team key to its name, when the caller has it; otherwise the key is shown. */
+export const audienceLabel = (a: string, teamLabels?: Record<string, string>): string => {
+  if (isTeamAudience(a)) {
+    const key = teamKeyOf(a);
+    return `the ${teamLabels?.[key] ?? key} team`;
+  }
+  return AUDIENCE_LABELS[a] ?? '…';
+};
 export const actionLabel = (a: string): string => ACTION_LABELS[a] ?? '…';
 export const urgencyLabel = (u: string): string => URGENCY_LABELS[u] ?? '…';
 export const reasonLabel = (r: string): string => r.replace(/_/g, ' ');

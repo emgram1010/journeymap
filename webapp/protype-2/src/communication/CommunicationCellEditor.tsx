@@ -26,7 +26,9 @@ import {
   URGENCIES,
   actionLabel,
   audienceLabel,
+  isTeamAudience,
   reasonLabel,
+  teamAudience,
   triggerLabel,
   urgencyLabel,
 } from './ruleCatalog';
@@ -40,6 +42,7 @@ import {
   validateCellRules,
   type CommRule,
 } from './ruleValidation';
+import {getTeams} from '../teams/teamsApi';
 
 export interface CommunicationCellEditorProps {
   /** The rules the server last confirmed for this cell. */
@@ -67,6 +70,21 @@ export const CommunicationCellEditor = forwardRef<CommunicationCellEditorHandle,
     const [errorIndex, setErrorIndex] = useState<number>(-1);
     const [saving, setSaving] = useState(false);
     const errorRef = useRef<HTMLParagraphElement | null>(null);
+    // TEAM-1 story 03: the account's active teams, so a rule can tell a team. Loading them needs an admin; if it
+    // fails the list simply has no teams (a rule that already names one still shows it). The server checks again.
+    const [teams, setTeams] = useState<Array<{key: string; label: string}>>([]);
+    useEffect(() => {
+      let live = true;
+      getTeams()
+        .then((s) => {
+          if (live) setTeams(s.teams.filter((t) => !t.archived).map((t) => ({key: t.key, label: t.label})));
+        })
+        .catch(() => undefined);
+      return () => {
+        live = false;
+      };
+    }, []);
+    const teamLabels = Object.fromEntries(teams.map((t) => [t.key, t.label]));
 
     // Resync only when the CELL changes underneath us (a different cell selected, or our own save was
     // confirmed with server-made keys) - never after a refusal, so the typing survives.
@@ -259,6 +277,18 @@ export const CommunicationCellEditor = forwardRef<CommunicationCellEditorHandle,
                               {audienceLabel(a)}
                             </option>
                           ))}
+                          {teams.length > 0 && (
+                            <optgroup label="A team" data-testid="audience-teams">
+                              {teams.map((t) => (
+                                <option key={t.key} value={teamAudience(t.key)}>
+                                  {audienceLabel(teamAudience(t.key), teamLabels)}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          {isTeamAudience(rule.audience) && !teams.some((t) => teamAudience(t.key) === rule.audience) && (
+                            <option value={rule.audience}>{audienceLabel(rule.audience)} (not found)</option>
+                          )}
                         </select>
                       </label>
                       <label className="text-[10px] text-zinc-500">
@@ -298,7 +328,7 @@ export const CommunicationCellEditor = forwardRef<CommunicationCellEditorHandle,
 
                   {sameAudience >= 2 && (
                     <p className="text-[11px] text-amber-700">
-                      This stage already tells {audienceLabel(rule.audience)} about {sameAudience} things. Too many messages
+                      This stage already tells {audienceLabel(rule.audience, teamLabels)} about {sameAudience} things. Too many messages
                       get ignored.
                     </p>
                   )}

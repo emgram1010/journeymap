@@ -3986,5 +3986,15 @@
     "owner": "user",
     "severity": "info",
     "fix_hint": "Pick the person from the list on the Teams page."
+  },
+  "E-TEAM-005": {
+    "code": "E-TEAM-005",
+    "feature": "TEAM-1",
+    "user_message": "This rule names a team that does not exist or is archived. Pick another team, or restore that team first.",
+    "what_happened": "Publish version was refused because a communication rule names a team that is unknown or archived in this account.",
+    "likely_cause": "The team was archived, or the rule was written for a team that was never created.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "In the map Communication row, pick a team from the list, or restore the team in Settings > Teams."
   }
 }

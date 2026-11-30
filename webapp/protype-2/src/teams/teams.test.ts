@@ -228,3 +228,88 @@ test('UT-TEAM-02-07: the Teams screen shows destinations and missing addresses (
   const api = read('webapp/protype-2/src/teams/teamsApi.ts');
   for (const p of ['/team/destination', '/team/destination/remove']) assert.ok(api.includes(`'${p}'`), p);
 });
+
+// TEAM-1 story 03 - rules can name a team.
+
+test('UT-TEAM-03-01: a rule may name a team by its fixed id; the shape is the same in both twins (T-TEAM-03-1)', async () => {
+  const {validateRule} = await import('../communication/ruleValidation');
+  const {isTeamAudience, teamKeyOf, audienceLabel, AUDIENCES} = await import('../communication/ruleCatalog');
+  const base = {kind: 'push', trigger: 'step.blocked', audience: 'team:inventory', expected_action: 'resolve_block', urgency: 'now', message: '{step} is blocked'};
+  assert.equal(validateRule(base).ok, true);
+  assert.equal(validateRule({...base, audience: 'team:Inventory'}).code, 'E-COMM-003');
+  assert.equal(validateRule({...base, audience: 'team:'}).code, 'E-COMM-003');
+  assert.equal(isTeamAudience('team:customer-service'), true);
+  assert.equal(teamKeyOf('team:inventory'), 'inventory');
+  assert.equal(audienceLabel('team:inventory', {inventory: 'Inventory'}), 'the Inventory team');
+  assert.ok(!(AUDIENCES as readonly string[]).some((a) => a.startsWith('team')), 'the fixed list stays the fixed list');
+  const server = code(read('functions/communication/validate_rule.xs'));
+  assert.ok(server.includes('"/^team:[a-z0-9][a-z0-9-]{0,29}$/"'), 'the server checks the same shape');
+});
+
+test('UT-TEAM-03-02: the matcher turns a team into its members at that moment, in the job account (T-TEAM-03-2)', () => {
+  const src = code(read('functions/communication/resolve_audience.xs'));
+  assert.match(src, /\$db\.team\.account_id == \$job\.account_id && \$db\.team\.key == \$team_key/, 'the team is found in the job account by its key');
+  assert.match(src, /\$found_archived != true/, 'an archived team tells nobody');
+  assert.match(src, /\$db\.team_member\.account_id == \$job\.account_id/);
+  const members = src.indexOf('db.query team_member');
+  const tenancy = src.indexOf('where = $db.user.id in $candidate_ids');
+  assert.ok(members > 0 && tenancy > members, 'members pass through the same tenancy filter');
+  assert.match(src, /team_usable: \$team_usable/);
+});
+
+test('UT-TEAM-03-03: nobody in the team falls back like any empty audience (T-TEAM-03-3)', () => {
+  const src = code(read('functions/communication/match_event.xs'));
+  const resolve = src.indexOf('communication/resolve_audience');
+  const pick = src.indexOf('communication/pick_recipients', resolve);
+  assert.ok(resolve > 0 && pick > resolve, 'a team goes through the same pick (actor dropped, fallback R-05)');
+  assert.match(src, /people: \$aud\.people, actor_user_id: \$actor_id, fallback_user_id: \$policy\.fallback_user_id/);
+});
+
+test('UT-TEAM-03-04: publish refuses a rule naming an unknown or archived team (T-TEAM-03-4)', async () => {
+  const {communicationFindings} = await import('../communication/gateFindings');
+  const rule = {rule_key: 'r1', stage_key: 's1', kind: 'push', trigger: 'step.blocked', reason_code: '', audience: 'team:inventory', expected_action: 'resolve_block', urgency: 'now', topic: '', message: '{step} blocked'};
+  const stages = [{key: 's1'}];
+  const ok = communicationFindings({stages, rules: [rule], communicationRowCount: 1, kind: 'action', teamKeys: ['inventory']});
+  assert.equal(ok.blockers.length, 0);
+  const bad = communicationFindings({stages, rules: [rule], communicationRowCount: 1, kind: 'action', teamKeys: ['customer-service']});
+  assert.equal(bad.blockers[0].error_code, 'E-TEAM-005');
+  const unchecked = communicationFindings({stages, rules: [rule], communicationRowCount: 1, kind: 'action'});
+  assert.equal(unchecked.blockers.length, 0, 'older callers without the team list are unchanged');
+  const server = code(read('functions/communication/gate_findings.xs'));
+  assert.match(server, /COMM_TEAM_UNKNOWN/);
+  assert.match(server, /\$input\.check_teams/);
+  const gate = code(read('functions/pub/evaluate_gate.xs'));
+  assert.match(gate, /team_keys\s*: \$comm_team_keys/);
+  assert.match(gate, /\$ct\.archived != true/, 'only active teams count');
+  const catalog = JSON.parse(read('webapp/protype-2/src/ops/errorCatalog.json'));
+  assert.ok('E-TEAM-005' in catalog);
+});
+
+test('UT-TEAM-03-05: a team rule is sent to the team place on a pipe first (T-TEAM-03-5)', () => {
+  const deliver = code(read('functions/communication/deliver.xs'));
+  assert.match(deliver, /function\.run "team\/place_for_notification"/);
+  assert.match(deliver, /\(\$team_destination != ""\) \? \$team_destination : \$route_destination/, 'team place, then topic route');
+  const place = code(read('functions/team/place_for_notification.xs'));
+  assert.match(place, /journey_map_version/, 'the rule is read from the pinned version, never the draft');
+  assert.ok(!/journey_cell/.test(place));
+  assert.match(place, /escalated_from/, 'an escalation never goes to the team place');
+  assert.match(place, /\$db\.team\.account_id == \$account_id/);
+  // A held or failed send tried again goes to the same place as the first send (the two files stay in step).
+  const retry = code(read('functions/communication/retry_delivery.xs'));
+  assert.match(retry, /function\.run "team\/place_for_notification"/);
+  assert.match(retry, /\(\$team_destination != ""\) \? \$team_destination : \$route_destination/);
+});
+
+test('UT-TEAM-03-06: still no pipe name in the communication core or the team code (T-TEAM-03-6)', () => {
+  for (const f of ['functions/communication/resolve_audience.xs', 'functions/communication/gate_findings.xs', 'functions/communication/deliver.xs', 'functions/communication/validate_rule.xs', 'functions/team/place_for_notification.xs']) {
+    assert.ok(!/\b(slack|teams|whatsapp|telegram|sms|email)\b/i.test(code(read(f))), `${f} names a pipe`);
+  }
+});
+
+test('UT-TEAM-03-07: the rule editor offers the account active teams (T-TEAM-03-7)', () => {
+  const ui = read('webapp/protype-2/src/communication/CommunicationCellEditor.tsx');
+  assert.match(ui, /getTeams/);
+  assert.match(ui, /!t\.archived/);
+  assert.match(ui, /teamAudience\(t\.key\)/);
+  assert.match(ui, /\(not found\)/, 'a rule naming a missing team still shows it');
+});

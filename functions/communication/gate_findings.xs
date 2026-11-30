@@ -20,6 +20,8 @@ function "communication/gate_findings" {
     json rules
     int communication_row_count
     text kind? filters=trim
+    json team_keys?
+    bool check_teams?
   }
 
   stack {
@@ -57,6 +59,28 @@ function "communication/gate_findings" {
 
     var $last_position {
       value = $stage_list|count
+    }
+
+    // TEAM-1 story 03: the account's ACTIVE team keys, passed in by the caller (a database fact, like the row
+    // count). check_teams false (older callers) skips the check; the matcher still falls back safely.
+    var $team_key_list {
+      value = (($input.team_keys|is_array) ? $input.team_keys : [])
+    }
+
+    var $active_teams {
+      value = {}
+    }
+
+    foreach ($team_key_list) {
+      each as $tk {
+        var $tk_slot {
+          value = "t:" ~ ($tk|to_text)
+        }
+
+        var.update $active_teams {
+          value = $active_teams|set:$tk_slot:true
+        }
+      }
     }
 
     // ── pass 1: one answer per rule, and the push counts for the noise warning ──
@@ -114,6 +138,26 @@ function "communication/gate_findings" {
           value = ($stage_missing == false && $is_push_rule && $r_audience == "previous_step_performer" && $rpos == 1)
         }
 
+        var $is_team_aud {
+          value = ("/^team:/"|regex_matches:$r_audience)
+        }
+
+        var $r_team_key {
+          value = $r_audience|replace:"team:":""
+        }
+
+        var $r_team_slot {
+          value = "t:" ~ $r_team_key
+        }
+
+        var $team_known {
+          value = (($active_teams|get:$r_team_slot:null) ?? false)
+        }
+
+        var $team_unknown {
+          value = ($stage_missing == false && $is_push_rule && $is_team_aud && $input.check_teams && $team_known != true)
+        }
+
         array.push $per_rule {
           value = {
             stage_key: $r_stage
@@ -124,6 +168,7 @@ function "communication/gate_findings" {
             vmessage : $vr.message
             no_next  : $no_next
             no_prev  : $no_prev
+            team_unknown: $team_unknown
           }
         }
 
@@ -217,6 +262,23 @@ function "communication/gate_findings" {
                 lens_key  : "communication"
                 rule_key  : $pr.rule_key
                 message   : $m_prev
+              }
+            }
+          }
+
+          elseif ($pr.team_unknown) {
+            var $m_team {
+              value = "This rule names a team that does not exist or is archived. Pick another team, or restore that team first." ~ " (E-TEAM-" ~ "005)"
+            }
+
+            array.push $blockers {
+              value = {
+                code      : "COMM_TEAM_UNKNOWN"
+                error_code: "E-TEAM-005"
+                stage_key : $pr.stage_key
+                lens_key  : "communication"
+                rule_key  : $pr.rule_key
+                message   : $m_team
               }
             }
           }

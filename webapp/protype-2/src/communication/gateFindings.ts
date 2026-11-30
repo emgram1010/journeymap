@@ -7,7 +7,7 @@
  * Order of blockers: per rule in block order (stage gone, then the story 02 checker, then an audience
  * that cannot resolve), then repeated keys, then the row checks. Warnings: stage order, then audience order.
  */
-import {AUDIENCES, audienceLabel} from './ruleCatalog';
+import {AUDIENCES, audienceLabel, isTeamAudience, teamKeyOf} from './ruleCatalog';
 import {validateRule, type CommRule} from './ruleValidation';
 
 /** A rule as it is frozen into a version: the story 02 rule plus the stage it sits on. */
@@ -42,6 +42,8 @@ export function communicationFindings(input: {
   /** How many Communication rows the map has (a database fact the server passes in). */
   communicationRowCount: number;
   kind: string;
+  /** TEAM-1 story 03: the account's ACTIVE team keys (a database fact the server passes in). Absent = not checked. */
+  teamKeys?: readonly string[];
 }): {blockers: CommBlocker[]; warnings: CommWarning[]} {
   const blockers: CommBlocker[] = [];
   const position = new Map<string, number>();
@@ -74,6 +76,8 @@ export function communicationFindings(input: {
       block('COMM_NO_NEXT_STEP', 'E-COMM-016', rule.stage_key, rule.rule_key, 'There is no next step after this one. Pick another person to tell.');
     } else if (rule.kind === 'push' && rule.audience === 'previous_step_performer' && pos === 1) {
       block('COMM_NO_PREVIOUS_STEP', 'E-COMM-016', rule.stage_key, rule.rule_key, 'There is no step before this one. Pick another person to tell.');
+    } else if (rule.kind === 'push' && input.teamKeys && isTeamAudience(rule.audience) && !input.teamKeys.includes(teamKeyOf(rule.audience))) {
+      block('COMM_TEAM_UNKNOWN', 'E-TEAM-005', rule.stage_key, rule.rule_key, 'This rule names a team that does not exist or is archived. Pick another team, or bring it back in Settings > Teams.');
     }
   }
 

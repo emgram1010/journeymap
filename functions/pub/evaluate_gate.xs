@@ -289,12 +289,46 @@ function "pub/evaluate_gate" {
       value = $input.snapshot.stages ?? []
     }
 
+    // TEAM-1 story 03: the account's active team keys, so a rule naming an unknown or archived team is refused.
+    // Only checked when the caller passes the account (every real caller does: 201, 520, check_map_ready).
+    var $comm_team_keys {
+      value = []
+    }
+
+    var $comm_check_teams {
+      value = ($input.account_id != 0)
+    }
+
+    conditional {
+      if ($input.account_id != 0) {
+        db.query team {
+          where = $db.team.account_id == $input.account_id
+          return = {type: "list"}
+          output = ["key", "archived"]
+        } as $comm_teams
+
+        foreach ($comm_teams) {
+          each as $ct {
+            conditional {
+              if ($ct.archived != true) {
+                array.push $comm_team_keys {
+                  value = $ct.key
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
     function.run "communication/gate_findings" {
       input = {
         stages                 : $comm_stages_in
         rules                  : $comm_rules_in
         communication_row_count: $comm_row_count
         kind                   : $kind
+        team_keys              : $comm_team_keys
+        check_teams            : $comm_check_teams
       }
     } as $comm_findings
 

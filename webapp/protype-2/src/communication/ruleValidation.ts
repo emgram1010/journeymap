@@ -19,6 +19,7 @@ import {
   URGENCIES,
   actionLabel,
   audienceLabel,
+  isTeamAudience,
   reasonLabel,
   triggerLabel,
   urgencyLabel,
@@ -127,7 +128,7 @@ export function validateRule(input: unknown): ValidateRuleResult {
   }
 
   if (kind === 'push') {
-    if (!oneOf(audience, AUDIENCES)) {
+    if (!oneOf(audience, AUDIENCES) && !isTeamAudience(audience)) {
       return fail('E-COMM-003', 'audience', 'Pick who should be told. (E-COMM-003)');
     }
     if (action === '') {

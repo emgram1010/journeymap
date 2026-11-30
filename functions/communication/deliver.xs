@@ -9,6 +9,9 @@
 // A topic with a route on a pipe (comm_topic_route) sends that pipe's `destination` in the envelope; the pipe
 // decides what to do with it. Pipes are called ONLY through communication/pipe/dispatch, with the kind as
 // plain data, so this file never names one (T-COMM-06-8).
+// TEAM-1 story 03: when the rule named a team (team/place_for_notification), the team's own place on a pipe
+// (team_destination) is used first, then the topic route, then the person's own address. The person's address,
+// when there is one, still only mentions them in that place.
 // Called by communication/open_notification inside try_catch: a failure here never fails the matcher.
 // Story 07 review: the account's policy now applies to OUTSIDE pipes (never to the in-app notice):
 //   quiet hours  urgency today / this week inside quiet hours: the send is HELD (row result "held", trace R-07);
@@ -44,6 +47,15 @@ function "communication/deliver" {
 
     var $envelope {
       value = {}|set:"notification_id":$v.id|set:"title":$title|set:"body":$v.message|set:"link":$v.link|set:"reply_options":$actions|set:"topic":$v.topic|set:"urgency":$v.urgency|set:"expected_action":$v.expected_action|set:"deadline_at":$v.deadline_at|set:"destination":""
+    }
+
+    // TEAM-1 story 03: which team the rule named, if any (0 when none, or for an escalation).
+    function.run "team/place_for_notification" {
+      input = {notification_id: $v.id}
+    } as $team_place
+
+    var $team_place_id {
+      value = $team_place.team_id
     }
 
     // ── in-app: always ───────────────────────────────────────────────────────
@@ -180,8 +192,21 @@ function "communication/deliver" {
           return = {type: "single"}
         } as $route_row
 
-        var $destination {
+        var $route_destination {
           value = ($route_row|get:"destination":"") ?? ""
+        }
+
+        db.query team_destination {
+          where = $db.team_destination.team_id == $team_place_id && $db.team_destination.channel_kind == $ch.channel_kind
+          return = {type: "single"}
+        } as $team_dest_row
+
+        var $team_destination {
+          value = ($team_dest_row|get:"destination":"") ?? ""
+        }
+
+        var $destination {
+          value = ($team_destination != "") ? $team_destination : $route_destination
         }
 
         var $has_target {

@@ -108,8 +108,31 @@ function "communication/retry_delivery" {
       return = {type: "single"}
     } as $route_row
 
-    var $destination {
+    var $route_destination {
       value = ($route_row|get:"destination":"") ?? ""
+    }
+
+    // TEAM-1 story 03: the same order as communication/deliver (a test keeps the two in step): the team's own place
+    // when the rule named a team, then the topic route, then the person's own address.
+    function.run "team/place_for_notification" {
+      input = {notification_id: $input.notification_id}
+    } as $team_place
+
+    var $team_place_id {
+      value = $team_place.team_id
+    }
+
+    db.query team_destination {
+      where = $db.team_destination.team_id == $team_place_id && $db.team_destination.channel_kind == $input.channel_kind
+      return = {type: "single"}
+    } as $team_dest_row
+
+    var $team_destination {
+      value = ($team_dest_row|get:"destination":"") ?? ""
+    }
+
+    var $destination {
+      value = ($team_destination != "") ? $team_destination : $route_destination
     }
 
     db.query comm_channel {
