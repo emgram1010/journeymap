@@ -47,6 +47,78 @@ function "communication/worker_retry_sends" {
       }
     }
 
+    // Held sends (quiet hours): released for any outside pipe once quiet hours are over for that account.
+    var $since_held {
+      value = $now_ms - 172800000
+    }
+
+    db.query notification_delivery {
+      where = $db.notification_delivery.channel_kind != "in_app" && $db.notification_delivery.result == "held" && $db.notification_delivery.created_at >= $since_held
+      sort = {notification_delivery.id: "asc"}
+      return = {type: "list"}
+    } as $held
+
+    var $released {
+      value = 0
+    }
+
+    foreach ($held) {
+      each as $h {
+        db.query notification_delivery {
+          where = $db.notification_delivery.notification_id == $h.notification_id && $db.notification_delivery.channel_kind == $h.channel_kind && $db.notification_delivery.id > $h.id
+          return = {type: "count"}
+        } as $held_newer
+
+        db.query notification {
+          where = $db.notification.id == $h.notification_id
+          return = {type: "single"}
+          output = ["id", "urgency"]
+        } as $hn
+
+        var $h_urgency {
+          value = ($hn|get:"urgency":"") ?? ""
+        }
+
+        function.run "communication/policy_for" {
+          input = {account_id: $h.account_id}
+        } as $h_policy
+
+        function.run "communication/is_quiet" {
+          input = {now_ms: $now_ms, tz: $h_policy.timezone, from_time: $h_policy.quiet_from, to_time: $h_policy.quiet_to, urgency: $h_urgency}
+        } as $h_quiet
+
+        var $release {
+          value = ($held_newer == 0) && ($h_quiet.quiet == false) && ($released < $per_run)
+        }
+
+        conditional {
+          if ($release) {
+            try_catch {
+              try {
+                group {
+                  stack {
+                    function.run "communication/retry_delivery" {
+                      input = {account_id: $h.account_id, notification_id: $h.notification_id, channel_kind: $h.channel_kind, viewer_user_id: $zero, correlation_id: $input.correlation_id}
+                    } as $_sent_held
+                  }
+                }
+              }
+
+              catch {
+                var $_held_ignored {
+                  value = 0
+                }
+              }
+            }
+          }
+        }
+
+        var.update $released {
+          value = $released + ($release|to_int)
+        }
+      }
+    }
+
     db.query notification_delivery {
       where = $db.notification_delivery.channel_kind in $retry_kinds && $db.notification_delivery.result == "failed" && $db.notification_delivery.created_at >= $since
       sort = {notification_delivery.id: "asc"}
@@ -169,5 +241,5 @@ function "communication/worker_retry_sends" {
     }
   }
 
-  response = {retried: $retried, gave_up: $gave_up}
+  response = {retried: $retried, gave_up: $gave_up, released: $released}
 }

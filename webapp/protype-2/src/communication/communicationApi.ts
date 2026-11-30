@@ -201,7 +201,7 @@ export interface SlackDirectory {
   channels: Array<{id: string; name: string; is_private: boolean; is_member: boolean}>;
 }
 export const connectSlack = (opts: {key?: string; useServerKey?: boolean}) =>
-  xanoRequest<{connected: boolean; workspace: string; replaced: boolean}>('/communication/slack/connect', {
+  xanoRequest<{connected: boolean; workspace: string; replaced: boolean; workspace_changed?: boolean}>('/communication/slack/connect', {
     method: 'POST',
     body: {key: opts.key ?? '', use_server_key: opts.useServerKey === true},
   });

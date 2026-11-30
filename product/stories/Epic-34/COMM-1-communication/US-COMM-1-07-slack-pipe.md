@@ -1,6 +1,6 @@
 # US-COMM-1-07 — The Slack pipe (outgoing only)
 
-**Epic:** COMM-1 · **Size:** M · **Model:** Sonnet 5.5, Opus review · **Status:** ✅ Built and live on Xano (2026-11-30). Frontend build not uploaded yet; Opus review not done
+**Epic:** COMM-1 · **Size:** M · **Model:** Sonnet 5.5, Opus review · **Status:** ✅ Built and live on Xano (2026-11-30). Opus review done 2026-11-30, fixes live and re-tested. Frontend build not uploaded yet
 **Depends on:** stories 06, 08, 09 (built last on purpose). Decisions D-1, D-2, D-4, D-7.
 **Outward actions, each needs the founder's yes:** creating the Slack app, saving its key, sending any real message.
 
@@ -159,3 +159,19 @@ The founder created the Slack app and stored its bot token in Xano workspace 1 a
   - No event in the whole account contained the token.
 - **Slack messages left behind** (cannot be deleted by me): about five posts in #emgram-test and three direct messages to Jav, all clearly test text.
 - **Not tested:** the screen in a browser; an HTTP call as a non-admin (the endpoints call `communication/assert_admin` first, like the others); Slack really rate-limiting; two accounts with different Slack workspaces (the server key serves one workspace; each account has its own sealed row); the account-level quiet-hours and hourly-cap holding (settings exist, holding is not built; the retry path does not apply them); the full path from a real step event to a Slack message (the staged notices went through `deliver` directly).
+
+## Opus review (2026-11-30)
+
+| # | Finding | Done |
+|---|---|---|
+| 1 | **Quiet hours and the hourly cap were never applied.** The policy page and map 384 promise them, but no code held or limited a Slack send: a "today" notice would post at 3 a.m. and a noisy rule had no limit | **Fixed** in `deliver` (no pipe named): outside sends inside quiet hours are **held** (row "held", trace R-07) and released by the worker when quiet hours end; over the hourly cap they are **not sent outside** (row "capped", trace R-11, the in-app notice is there). Urgency now is never held or capped; in-app is never touched. **Re-tested live:** a today notice at 06:07 UTC (inside 21:00-07:00) was held, the worker kept it while still quiet, then sent it once quiet hours moved; an urgency-now notice went straight out; with the cap at 1 the next notice was capped; Why not? showed R-07 and R-11 |
+| 2 | Replace with a key for a DIFFERENT Slack workspace kept the old people's Slack ids and channel routes, which then fail quietly | **Fixed:** connect answers `workspace_changed`, logs it, and the panel tells the admin to check addresses and routes |
+| 3 | The notice link is relative, so it is not clickable in Slack | **Fixed when configured:** an "Open:" line with the full address is added when the server variable `APP_BASE_URL` is set. **Not set yet:** needs the live app's address |
+| 4 | Disconnect pressed twice logged a second "revoked" event | **Fixed:** logs only when something was switched off or destroyed |
+| 5 | A failed DM open (bad key) said "Slack said: key_unreadable" instead of the reconnect words | **Fixed:** the reconnect flag is carried from the DM-open step too |
+| 6 | Xano's own request logs may record the Authorization header of outbound calls (the same is true of the existing ANTHROPIC key use) | **Left:** platform-level; only platform admins can read those logs. Never use trace on these functions (written in each file) |
+| 7 | A notice that closes while its send is failing is retried every minute (each try refused, no send) until the 2-hour window ends | **Left:** harmless (capped at 20 per run, nothing sent); revisit if it shows in the logs |
+| 8 | Held sends do not move the deadline to when quiet hours end (the policy text says the deadline starts then) | **Left:** the deadline still counts from opening; escalation may come earlier than the text says. Small follow-up |
+| 9 | A crash between the claim and the send leaves a "sending" row that blocks Try again for that send | **Left** (from story 09) |
+
+Tests after the fixes: `slackPipe.test.ts` 16 of 16; whole suite below. All test data on account 3 deleted (Slack messages remain in #emgram-test and Jav's DMs).

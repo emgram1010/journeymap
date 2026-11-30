@@ -240,8 +240,22 @@ function "communication/pipe/slack/send" {
       value = ($action != "") ? ("\nTo do: " ~ ($action|replace:"_":" ")) : ""
     }
 
+    // The notice's link is relative (S-2: no token). Slack needs a full address: APP_BASE_URL (the live app's
+    // address, an environment variable) is put in front when it is set; without it no extra line is added.
+    var $app_base {
+      value = ($env.APP_BASE_URL ?? "")|trim
+    }
+
+    var $is_relative {
+      value = ($link|substr:0:1) == "/"
+    }
+
+    var $open_line {
+      value = (($app_base != "") && $is_relative) ? ("\nOpen: " ~ $app_base ~ $link) : ""
+    }
+
     var $text {
-      value = $mention ~ "*" ~ $title ~ "*\n" ~ $message ~ $action_line ~ $deadline_line
+      value = $mention ~ "*" ~ $title ~ "*\n" ~ $message ~ $action_line ~ $deadline_line ~ $open_line
     }
 
     // ── post ───────────────────────────────────────────────────────────────────

@@ -41,6 +41,9 @@ export default function SlackSection({channel, onChanged}: {channel: CommChannel
     setKey('');
     return run(async () => {
       const r = await connectSlack({key: sent, useServerKey});
+      if (r.workspace_changed) {
+        return `Key replaced. This is a different Slack workspace (${r.workspace}): check each person's Slack address and each topic route below, they belong to the old one.`;
+      }
       return r.replaced ? `Key replaced. Connected to ${r.workspace}.` : `Connected to ${r.workspace}.`;
     }, "We couldn't connect Slack. Check the key and try again.");
   };

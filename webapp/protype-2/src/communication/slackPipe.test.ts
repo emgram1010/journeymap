@@ -207,3 +207,33 @@ test('UT-COMM-07-14: the Slack panel never keeps or shows the key and offers con
   const api = read('webapp/protype-2/src/communication/communicationApi.ts');
   for (const p of ['/communication/slack/connect', '/communication/slack/disconnect', '/communication/slack/test', '/communication/slack/directory']) assert.ok(api.includes(p), p);
 });
+
+test('UT-COMM-07-15: quiet hours hold and the hourly cap apply to outside pipes, never to in-app (Opus review)', () => {
+  const d = code(read('functions/communication/deliver.xs'));
+  assert.match(d, /communication\/is_quiet/);
+  assert.match(d, /communication\/policy_for/);
+  assert.match(d, /hourly_cap/);
+  assert.match(d, /"held"/);
+  assert.match(d, /"capped"/);
+  assert.match(d, /"R-07"/);
+  assert.match(d, /"R-11"/);
+  assert.match(d, /\$is_now == false/, 'urgency now is never held or capped');
+  assert.ok(d.indexOf('"in_app"') < d.indexOf('communication/is_quiet'), 'the in-app notice is delivered before any hold is decided');
+  const r = code(read('functions/communication/retry_delivery.xs'));
+  assert.match(r, /\$last_result == "held"/, 'a held send can be released');
+  const w = code(read('functions/communication/worker_retry_sends.xs'));
+  assert.match(w, /result == "held"/);
+  assert.match(w, /communication\/is_quiet/, 'released only when quiet hours are over');
+  assert.match(w, /released/);
+  assert.ok(!/slack/i.test(w), 'still names no pipe');
+});
+
+test('UT-COMM-07-16: Replace with another workspace is reported; Slack gets a full link only when the app address is known (Opus review)', () => {
+  const c = code(read('functions/communication/pipe/slack/connect.xs'));
+  assert.match(c, /workspace_changed/);
+  const s = code(read('functions/communication/pipe/slack/send.xs'));
+  assert.match(s, /APP_BASE_URL/);
+  assert.match(s, /Open: /);
+  const ui = read('webapp/protype-2/src/communication/channels/SlackSection.tsx');
+  assert.match(ui, /workspace_changed/);
+});

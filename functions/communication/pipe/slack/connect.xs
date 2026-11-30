@@ -151,8 +151,17 @@ function "communication/pipe/slack/connect" {
     db.query comm_channel_secret {
       where = $db.comm_channel_secret.account_id == $input.account_id && $db.comm_channel_secret.channel_kind == "slack"
       return = {type: "single"}
-      output = ["id"]
+      output = ["id", "team_name"]
     } as $existing
+
+    var $old_team {
+      value = ($existing|get:"team_name":"") ?? ""
+    }
+
+    // Replacing with a key for ANOTHER workspace: people's Slack ids and channel routes belong to the old one.
+    var $workspace_changed {
+      value = ($old_team != "") && ($old_team != $team)
+    }
 
     var $existing_id {
       value = ($existing|get:"id":0) ?? 0
@@ -228,10 +237,10 @@ function "communication/pipe/slack/connect" {
         entity_id     : $chan_id
         correlation_id: $input.correlation_id
         message       : "Slack was connected."
-        metadata      : {channel_kind: "slack", workspace: $team, replaced: $replaced, from_server_key: $from_server}
+        metadata      : {channel_kind: "slack", workspace: $team, replaced: $replaced, from_server_key: $from_server, workspace_changed: $workspace_changed}
       }
     } as $_logged
   }
 
-  response = {connected: true, workspace: $team, replaced: $replaced}
+  response = {connected: true, workspace: $team, replaced: $replaced, workspace_changed: $workspace_changed}
 }

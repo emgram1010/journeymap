@@ -10,6 +10,11 @@
 // decides what to do with it. Pipes are called ONLY through communication/pipe/dispatch, with the kind as
 // plain data, so this file never names one (T-COMM-06-8).
 // Called by communication/open_notification inside try_catch: a failure here never fails the matcher.
+// Story 07 review: the account's policy now applies to OUTSIDE pipes (never to the in-app notice):
+//   quiet hours  urgency today / this week inside quiet hours: the send is HELD (row result "held", trace R-07);
+//                the worker sends it when quiet hours end (communication/worker_retry_sends). Urgency now: never held.
+//   hourly cap   the person already got the cap of outside sends in the last hour: not sent outside (row "capped",
+//                trace R-11); it is waiting in their in-app list. Urgency now is exempt.
 function "communication/deliver" {
   input {
     int notification_id filters=min:1
@@ -79,6 +84,58 @@ function "communication/deliver" {
       return = {type: "list"}
     } as $channels
 
+    // ── the account's policy, once: quiet hours and the hourly cap (outside pipes only) ──
+    function.run "communication/policy_for" {
+      input = {account_id: $v.account_id}
+    } as $policy
+
+    var $now_ms {
+      value = now|to_int
+    }
+
+    function.run "communication/is_quiet" {
+      input = {now_ms: $now_ms, tz: $policy.timezone, from_time: $policy.quiet_from, to_time: $policy.quiet_to, urgency: $v.urgency}
+    } as $quiet
+
+    var $hour_ago {
+      value = $now_ms - 3600000
+    }
+
+    db.query notification {
+      where = $db.notification.recipient_user_id == $v.recipient_user_id && $db.notification.account_id == $v.account_id && $db.notification.created_at >= $hour_ago
+      return = {type: "list"}
+      output = ["id"]
+    } as $recent_notices
+
+    var $recent_ids {
+      value = [-1]
+    }
+
+    foreach ($recent_notices) {
+      each as $rn {
+        array.push $recent_ids {
+          value = $rn.id
+        }
+      }
+    }
+
+    db.query notification_delivery {
+      where = $db.notification_delivery.notification_id in $recent_ids && $db.notification_delivery.channel_kind != "in_app" && $db.notification_delivery.result == "ok" && $db.notification_delivery.created_at >= $hour_ago
+      return = {type: "count"}
+    } as $sent_last_hour
+
+    var $is_now {
+      value = ($v.urgency == "now")
+    }
+
+    var $hold_all {
+      value = ($quiet.quiet == true) && ($is_now == false)
+    }
+
+    var $cap_all {
+      value = ($hold_all == false) && ($is_now == false) && ($sent_last_hour >= $policy.hourly_cap)
+    }
+
     var $outside_count {
       value = 0
     }
@@ -139,9 +196,78 @@ function "communication/deliver" {
           value = $addressed_count + ($has_target|to_int)
         }
 
-        conditional {
-          if ($has_target) {
+        var $send_now {
+          value = $has_target && ($hold_all == false) && ($cap_all == false)
+        }
 
+        var $hold_here {
+          value = $has_target && $hold_all
+        }
+
+        var $cap_here {
+          value = $has_target && $cap_all
+        }
+
+        conditional {
+          if ($hold_here || $cap_here) {
+            db.query notification_delivery {
+              where = $db.notification_delivery.notification_id == $v.id && $db.notification_delivery.channel_kind == $ch.channel_kind
+              return = {type: "count"}
+            } as $prior_kept
+
+            var $kept_attempt {
+              value = $prior_kept + 1
+            }
+
+            var $kept_result {
+              value = $hold_here ? "held" : "capped"
+            }
+
+            var $kept_reason {
+              value = $hold_here ? "Held for quiet hours. It is sent when they end." : "The hourly limit was reached. It is waiting in the in-app list."
+            }
+
+            var $kept_code {
+              value = $hold_here ? "R-07" : "R-11"
+            }
+
+            db.add notification_delivery {
+              data = {
+                account_id     : $v.account_id
+                notification_id: $v.id
+                channel_kind   : $ch.channel_kind
+                address        : $recorded_to
+                attempt        : $kept_attempt
+                result         : $kept_result
+                external_id    : ""
+                reason         : $kept_reason
+              }
+            } as $_kept_row
+
+            var $kept_trace_ref {
+              value = $trace_ref ~ ":" ~ $ch.channel_kind
+            }
+
+            function.run "communication/write_trace" {
+              input = {
+                account_id       : $v.account_id
+                trigger_event_id : $kept_trace_ref
+                trigger          : ""
+                work_item_id     : $v.job_id
+                work_task_id     : $v.work_task_id
+                stage_key        : $v.stage_key
+                rule_key         : $v.rule_key
+                recipient_user_id: $v.recipient_user_id
+                reason           : $kept_code
+                notification_id  : $v.id
+                detail           : $ch.channel_kind
+              }
+            } as $_t_kept
+          }
+        }
+
+        conditional {
+          if ($send_now) {
             var $ch_envelope {
               value = $envelope|set:"destination":$destination
             }
@@ -304,5 +430,5 @@ function "communication/deliver" {
     }
   }
 
-  response = {in_app: $in_app_result, outside_connected: $outside_count, addressed: $addressed_count, sent_ok: $sent_ok_count, failed: $failed_count, no_address: $no_address}
+  response = {in_app: $in_app_result, outside_connected: $outside_count, addressed: $addressed_count, sent_ok: $sent_ok_count, failed: $failed_count, no_address: $no_address, held: $hold_all, capped: $cap_all}
 }

@@ -84,7 +84,8 @@ function "communication/retry_delivery" {
       value = "That send is not failed any more, so there is nothing to try again. (E-COMM-" ~ "032)"
     }
 
-    precondition ($last_result == "failed") {
+    // A held send (quiet hours) is released the same way as a failed one is tried again.
+    precondition ($last_result == "failed" || $last_result == "held") {
       error_type = "inputerror"
       error = $already_msg
     }
