@@ -590,6 +590,46 @@ function "ops/error_catalog" {
           severity     : "error"
           fix_hint     : "An admin presses Replace in Settings > Channels > Slack with the new Bot User OAuth Token."
         }
+        |set:"E-TEAM-001":{
+          code         : "E-TEAM-001"
+          feature      : "TEAM-1"
+          user_message : "The team name or id is not valid."
+          what_happened: "A team was created or renamed with an id or name that breaks the rules."
+          likely_cause : "The id had capitals or spaces, or the name was empty or too long."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Use lowercase letters, numbers and hyphens for the id (up to 30 characters) and a name of up to 40 characters."
+        }
+        |set:"E-TEAM-002":{
+          code         : "E-TEAM-002"
+          feature      : "TEAM-1"
+          user_message : "A team with that id already exists."
+          what_happened: "A team was created with an id this account already uses."
+          likely_cause : "The same id was added twice, or an archived team already has it."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Pick another id, or bring the archived team back instead."
+        }
+        |set:"E-TEAM-003":{
+          code         : "E-TEAM-003"
+          feature      : "TEAM-1"
+          user_message : "That team was not found."
+          what_happened: "A team call named a team that does not exist in this account."
+          likely_cause : "The page was stale, or the team belongs to another account."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Reload the Teams page and try again."
+        }
+        |set:"E-TEAM-004":{
+          code         : "E-TEAM-004"
+          feature      : "TEAM-1"
+          user_message : "That person is not in this account."
+          what_happened: "Someone tried to add a person who does not belong to this account to a team."
+          likely_cause : "A request was built by hand with another account's person."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Pick the person from the list on the Teams page."
+        }
         |set:"E-COMM-022":{
           code         : "E-COMM-022"
           feature      : "COMM-1"

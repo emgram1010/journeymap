@@ -5,7 +5,7 @@ import {canManageTeam, hasModule, type ModuleKey} from './team/teamModel';
 import {useMyModules} from './team/useMyModules';
 import {getCopilotActionsCount} from './xano';
 import CopilotPanel from './copilot/CopilotPanel';
-import {Sparkles, CalendarRange, PlayCircle, Users, Boxes, BarChart3, Menu, X, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, ClipboardCheck, MessageSquare, LayoutDashboard, Bell, Radio} from 'lucide-react';
+import {Sparkles, CalendarRange, PlayCircle, Users, Boxes, BarChart3, Menu, X, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, ClipboardCheck, MessageSquare, LayoutDashboard, Bell, Radio, UsersRound} from 'lucide-react';
 import {useNotices} from './communication/useNotices';
 
 /**
@@ -167,6 +167,16 @@ const NAV_ITEMS: NavItem[] = [
     icon: Radio,
     to: '/settings/channels',
     matches: (p: string) => p.startsWith('/settings/channels'),
+    adminOnly: true,
+  },
+  /* TEAM-1 story 01: the Teams page (who belongs to which part of the business). Admin only; the endpoints refuse
+     a non-admin on their own. */
+  {
+    id: 'nav-teams',
+    label: 'Teams',
+    icon: UsersRound,
+    to: '/settings/teams',
+    matches: (p: string) => p.startsWith('/settings/teams'),
     adminOnly: true,
   },
   /* CAT-1 (phase-6): the item-type / method catalog. No module gate and
