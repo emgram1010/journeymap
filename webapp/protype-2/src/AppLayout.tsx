@@ -5,7 +5,8 @@ import {canManageTeam, hasModule, type ModuleKey} from './team/teamModel';
 import {useMyModules} from './team/useMyModules';
 import {getCopilotActionsCount} from './xano';
 import CopilotPanel from './copilot/CopilotPanel';
-import {Sparkles, CalendarRange, PlayCircle, Users, Boxes, BarChart3, Menu, X, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, ClipboardCheck, MessageSquare, LayoutDashboard} from 'lucide-react';
+import {Sparkles, CalendarRange, PlayCircle, Users, Boxes, BarChart3, Menu, X, ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, ClipboardCheck, MessageSquare, LayoutDashboard, Bell, Radio} from 'lucide-react';
+import {useNotices} from './communication/useNotices';
 
 /**
  * Persistent app chrome for every signed-in route.
@@ -147,6 +148,25 @@ const NAV_ITEMS: NavItem[] = [
     icon: ClipboardCheck,
     to: '/approvals',
     matches: (p: string) => p.startsWith('/approvals'),
+    adminOnly: true,
+  },
+  /* COMM-1 story 06 (2026-11-29): my notices. For everyone: it shows only what is for the signed-in person,
+     and the badge is the count of open ones. */
+  {
+    id: 'nav-notices',
+    label: 'Notices',
+    icon: Bell,
+    to: '/notices',
+    matches: (p: string) => p.startsWith('/notices'),
+  },
+  /* COMM-1 story 06: the Channels page (on/off, policies, topics, pipes, people, routes). Admin-only like
+     Manage users; the endpoints behind it refuse a non-admin on their own. */
+  {
+    id: 'nav-channels',
+    label: 'Channels',
+    icon: Radio,
+    to: '/settings/channels',
+    matches: (p: string) => p.startsWith('/settings/channels'),
     adminOnly: true,
   },
   /* CAT-1 (phase-6): the item-type / method catalog. No module gate and
@@ -302,7 +322,14 @@ export default function AppLayout({children}: {children: React.ReactNode}) {
       cancelled = true;
     };
   }, [isAdmin, pathname, badgeTick]);
-  const badgeFor = (id: string) => (id === 'nav-approvals' && waitingCount > 0 ? waitingCount : 0);
+  /* COMM-1 story 06: open notices for the Notices badge. Polled every 60 s while the page is visible; a
+     failed load shows no badge (useNotices). */
+  const noticeState = useNotices(false, pathname, true);
+  const badgeFor = (id: string) => {
+    if (id === 'nav-approvals') return waitingCount > 0 ? waitingCount : 0;
+    if (id === 'nav-notices') return noticeState.count > 0 ? noticeState.count : 0;
+    return 0;
+  };
 
   /* USR-2. `isLoading` matters: filtering before the answer arrives would
      draw an empty sidebar for a fraction of a second on every page load, and

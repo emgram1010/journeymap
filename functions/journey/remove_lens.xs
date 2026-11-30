@@ -199,6 +199,31 @@ function "journey/remove_lens" {
       }
     }
 
+    // COMM-1 story 01 - removing the Communication row is a recorded event.
+    // Its rules go with its cells; published versions keep theirs.
+    function.run "journey/system_row_kind" {
+      input = {template_key: $journey_lens.template_key}
+    } as $removed_kind
+
+    conditional {
+      if ($removed_kind.kind == "communication") {
+        function.run "ops/log_event" {
+          input = {
+            feature    : "comm"
+            step       : "row.removed"
+            outcome    : "success"
+            severity   : "info"
+            user_id    : $input.user_id
+            account_id : $input.account_id
+            entity_type: "journey_lens"
+            entity_id  : $input.journey_lens_id
+            message    : "Communication row removed."
+            metadata   : {cell_count: ($lens_cells|count)}
+          }
+        } as $_comm_removed_logged
+      }
+    }
+
     function.run "journey/apply_lens_order" {
       input = {
         journey_map_id: $journey_lens.journey_map

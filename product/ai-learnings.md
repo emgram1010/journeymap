@@ -307,3 +307,26 @@ deleted **through** the junction and emptied the real `webapp/protype-2/node_mod
 No source or data was lost; `npm ci` restored it and all tests passed again.
 **Rule:** in a temporary worktree run `npm ci` there (slower, safe). If a link is
 ever used, delete the link itself first (`cmd /c rmdir <link>`), never the folder around it.
+
+## XanoScript traps found in COMM-1 (2026-11-29/30)
+
+- **Claim before the side effect, not after.** A unique index only stops a duplicate ROW. If the outside call
+  (a send) happens before the insert, two overlapping requests both send and only the second record fails.
+  Insert the claim row first, then call out, then patch the result (COMM-1 story 09, Try again).
+- **A filter on "who" must not hide the rows where nobody was picked.** Trace lines for "nobody was told"
+  carry recipient 0; filtering by person alone lost the real reason. When filtering by person within a job,
+  include the job's recipient-0 rows (COMM-1 story 09, explain).
+- **A REQUIRED text input refuses `""`** ("Missing param"). Any text input that may legitimately be empty
+  (a reason code, a topic, a message) must be declared optional (`text x?`). Same for an int that may be 0.
+- **A raw line break inside a string literal is a syntax error** (`unexpected newline`). Write `"\n"` / `"\r"`.
+  Beware Python heredocs turning `"\n"` into a real newline when generating .xs files.
+- **`now` inside a larger expression is the magic token, not a number** even in a plain `var`:
+  `"worker-" ~ ((now|to_int)|to_text)` gave `worker-0`. Take `now|to_int` into its own var first.
+- **`format_timestamp` does NOT refuse an invented time zone** ("Mars/Base" formats as UTC). Validate a zone
+  against a fixed list.
+- **`db.add` / `db.patch` `data =` must be an object literal**, not a variable (`Invalid kind for data -
+  assign:var`). Build each value in a var, then list them in the literal.
+- **`updateTableSchema` shows int defaults as `""` afterwards**, but new rows still get 0 (checked with a
+  probe row). Indexes were kept.
+- **Parallel createAPI calls dropped the MCP connection** for 5 of 8 calls. Push one call at a time, and
+  list before retrying a create.

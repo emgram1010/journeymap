@@ -145,3 +145,44 @@ Use case: a party-rental crew is out on today's deliveries and a customer books 
 
 **Left on the test account (13):** jobs 254, 255, 256 and the D-11 jobs 257–262 on plan 115; member "D11 Tester" (156) and its live day 155 with 11 versions; their inbox and event rows. The test routing rule and its key were deleted.
 
+
+## 9. Fixes after release
+
+### FIX-DEMAND-1-A (2026-11-28): return orders are dated by their end date
+
+**Description.** Return orders such as `88-R` reach us with only an **end date**. The start date is blank.
+`orders/place_live` and the "Orders not on a day yet" list in `orders/overview` only read
+`starts_on`. So these orders were never added to a live day automatically, and they never showed
+up in the list. The founder could not get #88-R onto the Nov 28 turnaround day: the day was sealed
+(order #106-R was done), so republishing was refused.
+
+**Story.** As a **planner**, I want a return order to count as due on its end date, so that it
+shows up and can be added to that day's live plan.
+
+```gherkin
+Scenario: a return order with only an end date shows as waiting
+  Given an order job whose starts_on is empty and whose ends_on is today
+  And the job is not on any day
+  When an admin opens Catalog → Incoming orders
+  Then it is listed under "Orders not on a day yet", dated by its end date
+
+Scenario: same-day add uses the end date
+  Given a routing rule whose same-day member has a live day on the order's end date
+  When the order arrives or "Add to live day" is pressed
+  Then the job is added to the end of that live day
+```
+
+**Change.** In both functions the date is `starts_on`, or `ends_on` when `starts_on` is empty.
+The overview's `where` uses an OR on one line. Pushed live: `orders/overview` (444) and
+`orders/place_live` (450).
+
+**Countermeasures.** A date is never left empty in a `where` (the `0001-01-01` sentinel is kept).
+The error text for "no date" now says "no start or end date". `orders/process` is not changed: it
+already calls `place_live`.
+
+**Test results (live, workspace 1).**
+- `orders/overview` for user 2: `waiting` now lists #108-R (683) and #88-R (685), each dated 2026-11-28. Before the fix the list was empty.
+- `orders/place_live` for job 685 returns `reason: off`, `placed: false` and writes nothing, because the rule's same-day member is 0. The path that writes was not run, since it would change the founder's live day.
+- Not run: `npm test` (no frontend change), workflow tests (cannot be run from a session).
+
+**Found alongside.** Rule 3's "Same-day orders go to" is stored as **0 (Off)**. It was set to Jav and back to Off at about 21:33 UTC on 2026-11-28. While it is Off, "Add to live day" refuses with "switched off".

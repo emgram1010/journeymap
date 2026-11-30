@@ -2569,3 +2569,84 @@ export interface XanoCopilotSkillDigest {
 }
 
 export const getCopilotSkillDigest = (days = 7): Promise<XanoCopilotSkillDigest> => xanoRequest(`/copilot/skill_digest?days=${days}`);
+
+/** COMM-1 story 09 - Health page: Communication panel, "Why not?", a notification's life, Try again, the bundle. */
+export interface OpsCommPipe {
+  kind: string;
+  label: string;
+  always_on: boolean;
+  accounts_on: number;
+  failed_24h: number;
+}
+export interface OpsCommFailedSend {
+  notification_id: number;
+  account_id: number;
+  channel_kind: string;
+  attempt: number;
+  at: number;
+  reason: string;
+}
+export interface OpsCommLateNotice {
+  notification_id: number;
+  account_id: number;
+  work_item_id: number;
+  recipient_user_id: number;
+  state?: string;
+  urgency: string;
+  deadline_at: number;
+}
+export interface OpsCommResponse {
+  now_at: number;
+  last_run_at: number;
+  last_outcome: string;
+  accounts_on: number;
+  pipes: OpsCommPipe[];
+  counts_24h: {opened: number; acted: number; acknowledged: number; escalated: number; failed_sends: number};
+  failed_list: OpsCommFailedSend[];
+  past_deadline: OpsCommLateNotice[];
+  nobody_acted: OpsCommLateNotice[];
+}
+export interface OpsCommLine {
+  id: number;
+  at: number;
+  reason: string;
+  plain: string;
+  who: string;
+  fix: string;
+  notification_id: number;
+  work_item_id: number;
+  work_task_id: number;
+  stage_key: string;
+  rule_key: string;
+  trigger: string;
+  recipient_user_id: number;
+}
+export interface OpsCommExplainResponse {
+  count: number;
+  total: number;
+  truncated: boolean;
+  empty: boolean;
+  empty_text: string;
+  lines: OpsCommLine[];
+}
+export interface OpsCommNotificationResponse {
+  notice: Record<string, unknown> & {id: number; state: string};
+  states: Array<{id: number; at: number; reason: string; plain: string; who: string; fix: string}>;
+  attempts: Array<{id: number; at: number; channel_kind: string; attempt: number; result: string; reason: string}>;
+}
+export const getOpsComm = () => xanoRequest<OpsCommResponse>('/ops/comm', {baseUrl: getXanoOpsBaseUrl()});
+export const getOpsCommExplain = (q: {account_id: number; user_id?: number; work_item_id?: number; work_task_id?: number; stage_key?: string; from_ms?: number; to_ms?: number}) => {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '' && v !== 0) params.set(k, String(v));
+  return xanoRequest<OpsCommExplainResponse>(`/ops/comm/explain?${params.toString()}`, {baseUrl: getXanoOpsBaseUrl()});
+};
+export const getOpsCommNotification = (accountId: number, notificationId: number) =>
+  xanoRequest<OpsCommNotificationResponse>(`/ops/comm/notification?account_id=${accountId}&notification_id=${notificationId}`, {baseUrl: getXanoOpsBaseUrl()});
+export const postOpsCommRetry = (accountId: number, notificationId: number, channelKind: string) =>
+  xanoRequest<{attempt: number; result: string}>('/ops/comm/retry', {
+    method: 'POST',
+    body: {account_id: accountId, notification_id: notificationId, channel_kind: channelKind},
+    baseUrl: getXanoOpsBaseUrl(),
+  });
+export const getOpsCommBundle = (accountId: number, notificationId: number) =>
+  xanoRequest<Record<string, unknown>>(`/ops/comm/bundle?account_id=${accountId}&notification_id=${notificationId}`, {baseUrl: getXanoOpsBaseUrl()});

@@ -70,9 +70,21 @@ query "journey_stage/update/{journey_stage_id}" verb=PATCH {
         // ITEM-1 (US-ITEM-1-06, audit finding O-1) — resolve_stage_owner
         // and this lookup are pure, unfiltered by row kind on purpose; the
         // ban on the Items row owning a stage belongs at the write path.
-        precondition ($owner_lens_lookup.template_key != "items-v1") {
+        // COMM-1 story 01 — "is this a system row?" is asked of ONE function
+        // (journey/system_row_kind). The Items answer and its message are
+        // exactly what they were; the Communication row gets its own code.
+        function.run "journey/system_row_kind" {
+          input = {template_key: $owner_lens_lookup.template_key}
+        } as $owner_kind
+
+        precondition ($owner_kind.kind != "items") {
           error_type = "inputerror"
           error = "The Items row can't own a stage — pick a person or team row. (E-ITM-007)"
+        }
+
+        precondition ($owner_kind.kind != "communication") {
+          error_type = "inputerror"
+          error = "A system row can't own a stage or do work. (E-COMM-007)"
         }
 
         var.update $owner_lens {

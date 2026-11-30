@@ -106,6 +106,23 @@ export interface MapSnapshot {
   cell_briefs?: SnapshotCellBrief[];
   /** MAPKIND-1. Knowledge maps only: every written word that was signed off. Absent otherwise. */
   knowledge_text?: SnapshotKnowledgeText[];
+  /** COMM-1 story 03. Maps with communication rules only, sorted by stage order then rule_key. Absent when
+   * the map has no rules (never an empty array), so every map without rules hashes exactly as before. */
+  communication?: SnapshotCommRule[];
+}
+
+/** COMM-1 story 03 - one frozen communication rule, with the stage it sits on. Field order is the hash order. */
+export interface SnapshotCommRule {
+  stage_key: string;
+  rule_key: string;
+  kind: string;
+  trigger: string;
+  reason_code: string;
+  audience: string;
+  expected_action: string;
+  urgency: string;
+  topic: string;
+  message: string;
 }
 
 /**
@@ -210,6 +227,11 @@ export function canonicalizeSnapshot(snapshot: MapSnapshot): string {
   // so every action version re-serialises to exactly its old bytes.
   for (const k of snapshot.knowledge_text ?? []) {
     out += `ktext|${escapeField(k.stage_key)}|${escapeField(k.lens_key)}|${escapeField(k.text)}\n`;
+  }
+
+  // COMM-1 story 03 - presence-gated like the brief: an old snapshot has no block, so its bytes never move.
+  for (const c of snapshot.communication ?? []) {
+    out += `crule|${escapeField(c.stage_key)}|${escapeField(c.rule_key)}|${escapeField(c.kind)}|${escapeField(c.trigger)}|${escapeField(c.reason_code)}|${escapeField(c.audience)}|${escapeField(c.expected_action)}|${escapeField(c.urgency)}|${escapeField(c.topic)}|${escapeField(c.message)}\n`;
   }
 
   return out;

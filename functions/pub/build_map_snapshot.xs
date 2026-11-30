@@ -84,6 +84,16 @@ function "pub/build_map_snapshot" {
       value = []
     }
 
+    // COMM-1 story 03 - which lens ids are the Communication row, keyed "k:" + id (never an empty key).
+    var $comm_lens_slots {
+      value = {}
+    }
+
+    // COMM-1 story 03 - every saved rule with its stage key, collected in the cell loop, emitted in order below.
+    var $comm_flat {
+      value = []
+    }
+
     var $lens_key_by_id {
       value = {}
     }
@@ -129,12 +139,31 @@ function "pub/build_map_snapshot" {
           value = $lens_row.id
         }
 
-        array.push $lenses {
-          value = {
-            key              : $lens_key
-            label            : $lens_row.label ?? ""
-            actor_type       : $lens_row.actor_type ?? ""
-            does_planned_work: $work_result.does_planned_work
+        // COMM-1 story 03 - the Communication row is NOT a row of the frozen work definition: it does no
+        // work, owns nothing, and its rules travel in their own `communication` block below. Keeping it out
+        // of lenses[] is what makes a map that has the row but no rules hash exactly as before.
+        conditional {
+          if ($lens_row.template_key != "communication-v1") {
+            array.push $lenses {
+              value = {
+                key              : $lens_key
+                label            : $lens_row.label ?? ""
+                actor_type       : $lens_row.actor_type ?? ""
+                does_planned_work: $work_result.does_planned_work
+              }
+            }
+          }
+        }
+
+        conditional {
+          if ($lens_row.template_key == "communication-v1") {
+            var $comm_lens_slot {
+              value = "k:" ~ $lens_id_key
+            }
+
+            var.update $comm_lens_slots {
+              value = $comm_lens_slots|set:$comm_lens_slot:true
+            }
           }
         }
       }
@@ -354,6 +383,36 @@ function "pub/build_map_snapshot" {
 
                 var.update $prepared_cell_by_slot {
                   value = $prepared_cell_by_slot|set:$slot_key:({}|set:"stage_key":$cell_stage_key|set:"lens_key":$cell_lens_key|set:"task":$task|set:"done_when":$done_when|set:"duration_minutes":$duration_result.minutes)
+                }
+              }
+            }
+          }
+        }
+
+        // COMM-1 story 03 - a Communication cell: keep its rules, with the stage they sit on. The condition
+        // reads only variables declared fresh in this iteration (never one updated earlier in it).
+        var $cell_comm_slot {
+          value = "k:" ~ $cell_lens_id_key
+        }
+
+        var $cell_is_comm {
+          value = $comm_lens_slots|get:$cell_comm_slot:null
+        }
+
+        conditional {
+          if ($cell_is_comm == true && $cell_stage_key != null) {
+            var $comm_cell_fields {
+              value = ($cell_row.actor_fields == "") ? {} : $cell_row.actor_fields
+            }
+
+            var $comm_cell_rules {
+              value = ($comm_cell_fields|get:"rules":[])
+            }
+
+            foreach ($comm_cell_rules) {
+              each as $comm_cell_rule {
+                array.push $comm_flat {
+                  value = {stage_key: $cell_stage_key, rule: $comm_cell_rule}
                 }
               }
             }
@@ -1145,6 +1204,106 @@ function "pub/build_map_snapshot" {
       if ($knowledge_text_count > 0) {
         var.update $snapshot {
           value = $snapshot|set:"knowledge_text":$knowledge_text
+        }
+      }
+    }
+
+    // ── COMM-1 story 03 - the rules, frozen with the version ─────────────────────
+    // Stage by stage in the map's order, then by rule_key, so the same rules always give the same bytes.
+    // Every field is copied into a fresh object in a fixed order (the hash order). Twin: snapshotBlock.ts.
+    // NO RULES = NO BLOCK: the count is taken into an int and compared with > 0, never with null
+    // ([] == null is TRUE in this engine, CLAUDE.md), so every map without rules keeps its old hash.
+    var $communication {
+      value = []
+    }
+
+    foreach ($stages) {
+      each as $comm_stage {
+        var $stage_rules {
+          value = []
+        }
+
+        foreach ($comm_flat) {
+          each as $comm_item {
+            conditional {
+              if ($comm_item.stage_key == $comm_stage.key) {
+                array.push $stage_rules {
+                  value = $comm_item.rule
+                }
+              }
+            }
+          }
+        }
+
+        var $sorted_stage_rules {
+          value = $stage_rules|sort:"rule_key":"text":true
+        }
+
+        foreach ($sorted_stage_rules) {
+          each as $sr {
+            var $sr_rule_key {
+              value = (($sr|get:"rule_key":"") ?? "")|to_text
+            }
+
+            var $sr_kind {
+              value = (($sr|get:"kind":"") ?? "")|to_text
+            }
+
+            var $sr_trigger {
+              value = (($sr|get:"trigger":"") ?? "")|to_text
+            }
+
+            var $sr_reason {
+              value = (($sr|get:"reason_code":"") ?? "")|to_text
+            }
+
+            var $sr_audience {
+              value = (($sr|get:"audience":"") ?? "")|to_text
+            }
+
+            var $sr_action {
+              value = (($sr|get:"expected_action":"") ?? "")|to_text
+            }
+
+            var $sr_urgency {
+              value = (($sr|get:"urgency":"") ?? "")|to_text
+            }
+
+            var $sr_topic {
+              value = (($sr|get:"topic":"") ?? "")|to_text
+            }
+
+            var $sr_message {
+              value = (($sr|get:"message":"") ?? "")|to_text
+            }
+
+            array.push $communication {
+              value = {
+                stage_key      : $comm_stage.key
+                rule_key       : $sr_rule_key
+                kind           : $sr_kind
+                trigger        : $sr_trigger
+                reason_code    : $sr_reason
+                audience       : $sr_audience
+                expected_action: $sr_action
+                urgency        : $sr_urgency
+                topic          : $sr_topic
+                message        : $sr_message
+              }
+            }
+          }
+        }
+      }
+    }
+
+    var $comm_rule_count {
+      value = $communication|count
+    }
+
+    conditional {
+      if ($comm_rule_count > 0) {
+        var.update $snapshot {
+          value = $snapshot|set:"communication":$communication
         }
       }
     }

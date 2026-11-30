@@ -93,10 +93,29 @@ tool get_gaps {
       value = {}
     }
   
+    // COMM-1 story 01 — which lenses are system rows (Items, Communication),
+    // asked of journey/system_row_kind ONCE per lens, not once per cell.
+    // Every lens of the map is seeded, so the per-cell lookup never misses.
+    var $system_lens_by_id {
+      value = {}
+    }
+
     foreach ($lenses) {
       each as $l {
         var.update $lens_map {
           value = $lens_map|set:($l.id|to_text):$l
+        }
+
+        function.run "journey/system_row_kind" {
+          input = {template_key: $l.template_key}
+        } as $l_kind
+
+        var $l_is_system {
+          value = ($l_kind.kind != "")
+        }
+
+        var.update $system_lens_by_id {
+          value = $system_lens_by_id|set:($l.id|to_text):$l_is_system
         }
       }
     }
@@ -196,7 +215,7 @@ tool get_gaps {
         // Without this skip, every Items cell (even ones holding real
         // rates) is counted as a gap and the row gets reported as
         // most_empty_lens, pointing the AI builder at it to fill with
-        // prose. $l_key_pre/$l_rec_pre are a fresh lookup from $lens_map
+        // prose. $l_key_pre/$l_system_flag are a fresh lookup from $system_lens_by_id
         // (built before this loop started) keyed by the loop item's own
         // $c.lens, not a var set within this iteration (CLAUDE.md
         // conditional-on-earlier-var trap does not apply here).
@@ -204,12 +223,12 @@ tool get_gaps {
           value = $c.lens|to_text
         }
 
-        var $l_rec_pre {
-          value = $lens_map|get:$l_key_pre
+        var $l_system_flag {
+          value = $system_lens_by_id|get:$l_key_pre:null
         }
 
         conditional {
-          if ($l_rec_pre.template_key == "items-v1") {
+          if ($l_system_flag == true) {
             var.update $include {
               value = false
             }

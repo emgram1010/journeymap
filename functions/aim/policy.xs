@@ -28,6 +28,7 @@ function "aim/policy" {
         get_job_variance      : "read"
         get_map_learnings     : "read"
         list_my_tasks         : "read"
+        comm_trace            : "read"
         create_journey_map    : "draft_map"
         scaffold_map          : "draft_map"
         scaffold_structure    : "draft_map"

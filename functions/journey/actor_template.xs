@@ -387,6 +387,26 @@ function "journey/actor_template" {
       }
     }
 
+    // COMM-1 story 01 — the Communication row is a system row like Items:
+    // actor_type "", reached only by template_key. A stage added later gives
+    // its Communication cell an empty rule list, not empty actor_fields.
+    conditional {
+      if ($input.template_key == "communication-v1") {
+        var.update $resolved_key {
+          value = "communication-v1"
+        }
+
+        var.update $resolved_fields {
+          value = {}
+            |set:"rules":[]
+        }
+
+        var.update $matched {
+          value = true
+        }
+      }
+    }
+
     // An empty type is a plain row and is allowed. Anything else that did not
     // match is a caller mistake — almost always the AI inventing an actor type.
     precondition ($type == "" || $matched == true) {

@@ -108,6 +108,45 @@ tool update_stage_contract {
       }
     }
 
+    // 3b — COMM-1 story 01: a system row can never be named as the owner, and the
+    // refusal must come BEFORE anything is written. Found live: with the guard only
+    // in step 5 (after the write), a refused call had already put the row's key
+    // into primary_actor_lens, so the screen showed a system row as the owner.
+    // The ITEM-1 check in step 5 stays (same answer, now reached only if this passes).
+    conditional {
+      if ($has_lens == true && $clearing_lens == false) {
+        function.run "resolve_stage_owner" {
+          input = {
+            journey_map_id    : $input.journey_map_id
+            primary_actor_lens: $input.primary_actor_lens
+          }
+        } as $pre_resolution
+
+        conditional {
+          if ($pre_resolution.resolved == true) {
+            db.get journey_lens {
+              field_name = "id"
+              field_value = $pre_resolution.owner_lens_id
+            } as $pre_owner_lens
+
+            function.run "journey/system_row_kind" {
+              input = {template_key: $pre_owner_lens.template_key}
+            } as $pre_owner_kind
+
+            precondition ($pre_owner_kind.kind != "items") {
+              error_type = "inputerror"
+              error = "The Items row can't own a stage — pick a person or team row. (E-ITM-007)"
+            }
+
+            precondition ($pre_owner_kind.kind != "communication") {
+              error_type = "inputerror"
+              error = "A system row can't own a stage or do work. (E-COMM-007)"
+            }
+          }
+        }
+      }
+    }
+
     // 4 — Write; preserve existing label and any field not explicitly passed.
     db.edit journey_stage {
       field_name = "id"
@@ -142,9 +181,19 @@ tool update_stage_contract {
               field_value = $resolution.owner_lens_id
             } as $owner_lens_check
 
-            precondition ($owner_lens_check.template_key != "items-v1") {
+            // COMM-1 story 01 — one function answers "system row?".
+            function.run "journey/system_row_kind" {
+              input = {template_key: $owner_lens_check.template_key}
+            } as $owner_kind
+
+            precondition ($owner_kind.kind != "items") {
               error_type = "inputerror"
               error = "The Items row can't own a stage — pick a person or team row. (E-ITM-007)"
+            }
+
+            precondition ($owner_kind.kind != "communication") {
+              error_type = "inputerror"
+              error = "A system row can't own a stage or do work. (E-COMM-007)"
             }
 
             function.run "set_stage_owner" {

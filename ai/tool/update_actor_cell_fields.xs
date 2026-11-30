@@ -90,6 +90,21 @@ tool update_actor_cell_fields {
       return = {type: "single"}
     } as $lens
   
+    // COMM-1 story 02 - a Communication cell's rules are written only by their own editor and endpoint
+    // (they are checked there). Refuse here, before anything is written, and say where to go.
+    conditional {
+      if ($lens != null) {
+        function.run "journey/system_row_kind" {
+          input = {template_key: $lens.template_key}
+        } as $sys_kind
+
+        precondition ($sys_kind.kind != "communication") {
+          error_type = "inputerror"
+          error = "The Communication row is added and edited with its own controls. (E-COMM-009)"
+        }
+      }
+    }
+
     var $result {
       value = {applied: false, cell: null, skip_reason: "not_found"}
     }

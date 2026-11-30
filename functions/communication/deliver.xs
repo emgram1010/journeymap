@@ -1,0 +1,300 @@
+// COMM-1 story 06 - delivers ONE notification. In-app first, always: the notice is the notification row, so
+// the person has it whatever else happens. Then each outside pipe the account has switched on where this
+// person has an address. Every attempt on every pipe writes a notification_delivery row (pipe, address used,
+// result, the pipe's own message id). Outside failures never touch the in-app notice.
+//
+// Decisions are traced (written once each, communication/write_trace):
+//   R-06  an outside pipe is connected and this person has an address on none of them: in-app notice only
+//   R-09  a pipe refused or failed: in-app notice still delivered
+// A topic with a route on a pipe (comm_topic_route) sends that pipe's `destination` in the envelope; the pipe
+// decides what to do with it. Pipes are called ONLY through communication/pipe/dispatch, with the kind as
+// plain data, so this file never names one (T-COMM-06-8).
+// Called by communication/open_notification inside try_catch: a failure here never fails the matcher.
+function "communication/deliver" {
+  input {
+    int notification_id filters=min:1
+    text correlation_id?
+  }
+
+  stack {
+    var $zero {
+      value = 0
+    }
+
+    function.run "communication/notice_view" {
+      input = {notification_id: $input.notification_id}
+    } as $v
+
+    var $actions {
+      value = ["acknowledge"]
+    }
+
+    var $title {
+      value = "Needs you: " ~ $v.job_title
+    }
+
+    var $trace_ref {
+      value = "notification:" ~ ($v.id|to_text)
+    }
+
+    var $envelope {
+      value = {}|set:"notification_id":$v.id|set:"title":$title|set:"body":$v.message|set:"link":$v.link|set:"reply_options":$actions|set:"topic":$v.topic|set:"urgency":$v.urgency|set:"expected_action":$v.expected_action|set:"deadline_at":$v.deadline_at|set:"destination":""
+    }
+
+    // ── in-app: always ───────────────────────────────────────────────────────
+    db.query notification_delivery {
+      where = $db.notification_delivery.notification_id == $v.id && $db.notification_delivery.channel_kind == "in_app"
+      return = {type: "count"}
+    } as $in_app_prior
+
+    var $in_app_attempt {
+      value = $in_app_prior + 1
+    }
+
+    function.run "communication/pipe/dispatch" {
+      input = {kind: "in_app", envelope: $envelope, address: ""}
+    } as $in_app_answer
+
+    var $in_app_result {
+      value = $in_app_answer.ok ? "ok" : "failed"
+    }
+
+    db.add notification_delivery {
+      data = {
+        account_id     : $v.account_id
+        notification_id: $v.id
+        channel_kind   : "in_app"
+        address        : ""
+        attempt        : $in_app_attempt
+        result         : $in_app_result
+        external_id    : $in_app_answer.message_id
+        reason         : $in_app_answer.reason
+      }
+    } as $_in_app_row
+
+    // ── outside pipes the account switched on ────────────────────────────────
+    db.query comm_channel {
+      where = $db.comm_channel.account_id == $v.account_id && $db.comm_channel.enabled == true
+      sort = {id: "asc"}
+      return = {type: "list"}
+    } as $channels
+
+    var $outside_count {
+      value = 0
+    }
+
+    var $addressed_count {
+      value = 0
+    }
+
+    var $sent_ok_count {
+      value = 0
+    }
+
+    var $failed_count {
+      value = 0
+    }
+
+    foreach ($channels) {
+      each as $ch {
+        var $is_outside {
+          value = ($ch.channel_kind != "in_app")
+        }
+
+        var.update $outside_count {
+          value = $outside_count + ($is_outside|to_int)
+        }
+
+        db.query comm_address {
+          where = $db.comm_address.account_id == $v.account_id && $db.comm_address.user_id == $v.recipient_user_id && $db.comm_address.channel_kind == $ch.channel_kind
+          return = {type: "single"}
+        } as $addr_row
+
+        var $addr {
+          value = $addr_row|get:"address":""
+        }
+
+        var $has_addr {
+          value = $is_outside && ($addr != "")
+        }
+
+        var.update $addressed_count {
+          value = $addressed_count + ($has_addr|to_int)
+        }
+
+        conditional {
+          if ($has_addr) {
+            // A route for this topic on this pipe names a destination; the pipe decides what to do with it.
+            db.query comm_topic_route {
+              where = $db.comm_topic_route.account_id == $v.account_id && $db.comm_topic_route.channel_kind == $ch.channel_kind && $db.comm_topic_route.topic == $v.topic
+              return = {type: "single"}
+            } as $route_row
+
+            var $destination {
+              value = $route_row|get:"destination":""
+            }
+
+            var $ch_envelope {
+              value = $envelope|set:"destination":$destination
+            }
+
+            db.query notification_delivery {
+              where = $db.notification_delivery.notification_id == $v.id && $db.notification_delivery.channel_kind == $ch.channel_kind
+              return = {type: "count"}
+            } as $prior
+
+            var $attempt {
+              value = $prior + 1
+            }
+
+            var $answer {
+              value = {ok: false, message_id: "", reason: "The pipe did not answer."}
+            }
+
+            try_catch {
+              try {
+                group {
+                  stack {
+                    function.run "communication/pipe/dispatch" {
+                      input = {kind: $ch.channel_kind, envelope: $ch_envelope, address: $addr}
+                    } as $dispatched
+
+                    var.update $answer {
+                      value = $dispatched
+                    }
+                  }
+                }
+              }
+
+              catch {
+                var.update $answer {
+                  value = {ok: false, message_id: "", reason: "The pipe raised an error."}
+                }
+              }
+            }
+
+            var $result {
+              value = $answer.ok ? "ok" : "failed"
+            }
+
+            db.add notification_delivery {
+              data = {
+                account_id     : $v.account_id
+                notification_id: $v.id
+                channel_kind   : $ch.channel_kind
+                address        : $addr
+                attempt        : $attempt
+                result         : $result
+                external_id    : $answer.message_id
+                reason         : $answer.reason
+              }
+            } as $_row
+
+            var $did_ok {
+              value = ($answer.ok == true)
+            }
+
+            var $did_fail {
+              value = ($answer.ok == false)
+            }
+
+            // One R-09 line PER PIPE (write_trace dedups on event + rule + reason + person, so the pipe is in
+            // the event key): a second failing pipe is named too (Opus review).
+            var $pipe_trace_ref {
+              value = $trace_ref ~ ":" ~ $ch.channel_kind
+            }
+
+            var.update $sent_ok_count {
+              value = $sent_ok_count + ($did_ok|to_int)
+            }
+
+            var.update $failed_count {
+              value = $failed_count + ($did_fail|to_int)
+            }
+
+            conditional {
+              if ($did_fail) {
+                function.run "communication/write_trace" {
+                  input = {
+                    account_id       : $v.account_id
+                    trigger_event_id : $pipe_trace_ref
+                    trigger          : ""
+                    work_item_id     : $v.job_id
+                    work_task_id     : $v.work_task_id
+                    stage_key        : $v.stage_key
+                    rule_key         : $v.rule_key
+                    recipient_user_id: $v.recipient_user_id
+                    reason           : "R-09"
+                    notification_id  : $v.id
+                    detail           : $ch.channel_kind
+                  }
+                } as $_t_failed
+
+                function.run "ops/log_event" {
+                  input = {
+                    feature       : "comm"
+                    step          : "delivery.failed"
+                    outcome       : "failure"
+                    severity      : "warn"
+                    user_id       : $zero
+                    account_id    : $v.account_id
+                    entity_type   : "notification"
+                    entity_id     : $v.id
+                    correlation_id: $input.correlation_id
+                    message       : "A pipe could not deliver. The in-app notice is unaffected."
+                    metadata      : {channel_kind: $ch.channel_kind, attempt: $attempt, reason: $answer.reason}
+                  }
+                } as $_failed_logged
+              }
+
+              else {
+                function.run "ops/log_event" {
+                  input = {
+                    feature       : "comm"
+                    step          : "delivery.sent"
+                    outcome       : "success"
+                    severity      : "info"
+                    user_id       : $zero
+                    account_id    : $v.account_id
+                    entity_type   : "notification"
+                    entity_id     : $v.id
+                    correlation_id: $input.correlation_id
+                    message       : "Notification delivered on a pipe."
+                    metadata      : {channel_kind: $ch.channel_kind, attempt: $attempt}
+                  }
+                } as $_sent_logged
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // R-06: an outside pipe is connected but this person has an address on none of them.
+    var $no_address {
+      value = ($outside_count > 0) && ($addressed_count == 0)
+    }
+
+    conditional {
+      if ($no_address) {
+        function.run "communication/write_trace" {
+          input = {
+            account_id       : $v.account_id
+            trigger_event_id : $trace_ref
+            trigger          : ""
+            work_item_id     : $v.job_id
+            work_task_id     : $v.work_task_id
+            stage_key        : $v.stage_key
+            rule_key         : $v.rule_key
+            recipient_user_id: $v.recipient_user_id
+            reason           : "R-06"
+            notification_id  : $v.id
+            detail           : "no address on any outside pipe"
+          }
+        } as $_t_no_address
+      }
+    }
+  }
+
+  response = {in_app: $in_app_result, outside_connected: $outside_count, addressed: $addressed_count, sent_ok: $sent_ok_count, failed: $failed_count, no_address: $no_address}
+}

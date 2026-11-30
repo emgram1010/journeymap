@@ -69,6 +69,19 @@ function "journey/insert_lens" {
       error = "Journey map not found"
     }
 
+    // COMM-1 story 01 - the Communication row is added only by its own button
+    // (communication/ensure_communication_row), which enforces "one per map".
+    // The generic add path would skip that check. Only Communication is
+    // refused here: the Items row's behaviour on this path is left exactly as it was.
+    function.run "journey/system_row_kind" {
+      input = {template_key: $input.template_key}
+    } as $requested_kind
+
+    precondition ($requested_kind.kind != "communication") {
+      error_type = "inputerror"
+      error = "The Communication row is added and edited with its own controls. (E-COMM-009)"
+    }
+
     db.query journey_stage {
       where = $db.journey_stage.journey_map == $input.journey_map_id
       sort = {display_order: "asc"}

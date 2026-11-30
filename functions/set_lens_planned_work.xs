@@ -2,8 +2,6 @@
 // journey_lens_planned_work row for a lens. Clearing (does_planned_work
 // omitted/null) deletes the row, restoring the actor_type default.
 function "set_lens_planned_work" {
-  description = "Upserts journey_lens_planned_work for one lens, or deletes its row to restore the type default."
-
   input {
     int journey_lens_id filters=min:1
     bool does_planned_work?
@@ -27,9 +25,19 @@ function "set_lens_planned_work" {
       error = "Lens not found"
     }
 
-    precondition ($target_lens.template_key != "items-v1" || $input.does_planned_work != true) {
+    // COMM-1 story 01 — one function answers "system row?"; explicit false stays allowed.
+    function.run "journey/system_row_kind" {
+      input = {template_key: $target_lens.template_key}
+    } as $target_kind
+
+    precondition ($target_kind.kind != "items" || $input.does_planned_work != true) {
       error_type = "inputerror"
       error = "The Items row doesn't do planned work; that switch stays off. (E-ITM-008)"
+    }
+
+    precondition ($target_kind.kind != "communication" || $input.does_planned_work != true) {
+      error_type = "inputerror"
+      error = "A system row can't own a stage or do work. (E-COMM-007)"
     }
 
     db.query journey_lens_planned_work {

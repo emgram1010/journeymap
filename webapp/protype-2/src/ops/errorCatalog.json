@@ -1577,6 +1577,276 @@
     "severity": "warn",
     "fix_hint": "The Items row should never show a planned-work toggle. If it does, that control needs to exclude template_key = items-v1."
   },
+  "E-COMM-001": {
+    "code": "E-COMM-001",
+    "feature": "COMM-1",
+    "user_message": "Say what the person should do, or make this an FYI.",
+    "what_happened": "A push rule was saved with no expected action. A message exists only to change what someone does (principle P-1); a rule with no action can only be an FYI.",
+    "likely_cause": "The Expected action choice was left empty, or the kind should have been FYI.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Pick what the person should do (resolve, start, decide, review or acknowledge), or switch the rule to FYI."
+  },
+  "E-COMM-002": {
+    "code": "E-COMM-002",
+    "feature": "COMM-1",
+    "user_message": "Pick what should start this rule.",
+    "what_happened": "A rule was saved with a trigger that is empty or not on the fixed list.",
+    "likely_cause": "The trigger choice was left empty, or a request was built by hand with a made-up trigger.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Choose one of the listed triggers: blocked, step done, skipped, reopened, not started by its due time, running long, or an exception is raised."
+  },
+  "E-COMM-003": {
+    "code": "E-COMM-003",
+    "feature": "COMM-1",
+    "user_message": "Pick who should be told.",
+    "what_happened": "A push rule was saved with an audience that is empty or not on the fixed list.",
+    "likely_cause": "The Tell choice was left empty, or a request was built by hand with a made-up audience.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Choose the person on the step, the next person, the previous person, or plan admins."
+  },
+  "E-COMM-004": {
+    "code": "E-COMM-004",
+    "feature": "COMM-1",
+    "user_message": "Write a message of up to 280 characters, using only the listed placeholders.",
+    "what_happened": "A rule's message was empty (on a push rule), longer than 280 characters, or used a placeholder that is not on the list.",
+    "likely_cause": "A long paste, a typo inside curly brackets, or an attempt to put a customer's details into the text.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Keep it short and plain. The only placeholders are {job}, {step}, {item_count}, {reason} and {link}."
+  },
+  "E-COMM-005": {
+    "code": "E-COMM-005",
+    "feature": "COMM-1",
+    "user_message": "That rule changed since you opened it. Reload the cell and try again.",
+    "what_happened": "A save named a rule key that this cell does not hold, or the same key twice. Keys are made by the server and never come from the editor for a new rule.",
+    "likely_cause": "The cell was changed in another tab or by someone else since this screen loaded, or the request was built by hand.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Reload the map and redo the change. Nothing was written."
+  },
+  "E-COMM-006": {
+    "code": "E-COMM-006",
+    "feature": "COMM-1",
+    "user_message": "A stage can hold at most 10 rules. Remove one first.",
+    "what_happened": "A save would leave more than 10 rules on one stage.",
+    "likely_cause": "Too many separate rules for one stage; the team already said too many messages bury people.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Remove or combine a rule on this stage, then save again."
+  },
+  "E-COMM-013": {
+    "code": "E-COMM-013",
+    "feature": "COMM-1",
+    "user_message": "Pick a value from the list for that field.",
+    "what_happened": "A rule field (kind, expected action, urgency, reason, topic, or the rules list itself) held something that is not allowed. The response names the field.",
+    "likely_cause": "A request was built by hand or by an AI tool with a value outside the fixed lists.",
+    "owner": "engineer",
+    "severity": "warn",
+    "fix_hint": "Use the editor's choices. If a screen or tool offered a value that is not in the list, its list is out of step with communication/rule_catalog."
+  },
+  "E-COMM-014": {
+    "code": "E-COMM-014",
+    "feature": "COMM-1",
+    "user_message": "Leave out web addresses, @mentions, channel names and formatting. The link is added for you.",
+    "what_happened": "A rule's message contained a web address, an @mention, a # channel name or an HTML tag. No rule may name a channel (principle P-5).",
+    "likely_cause": "Someone typed where the message should go, for example 'post in #inventory'.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Write what should happen and use {link} for the step. Which channel a message uses is decided in settings, never in a rule."
+  },
+  "E-COMM-015": {
+    "code": "E-COMM-015",
+    "feature": "COMM-1",
+    "user_message": "A map can hold at most 100 rules in all. Remove one first.",
+    "what_happened": "A save would take the whole map over 100 rules.",
+    "likely_cause": "Rules kept piling up across many stages.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Remove rules that are no longer needed, then save again."
+  },
+  "E-COMM-016": {
+    "code": "E-COMM-016",
+    "feature": "COMM-1",
+    "user_message": "This rule's audience cannot be resolved on this stage.",
+    "what_happened": "Publish version was refused because a rule tells someone who cannot exist where it sits: the next person on the last stage, the previous person on the first stage, or a stage that no longer exists.",
+    "likely_cause": "The rule was written before a stage was added, removed or moved, or the wrong audience was picked.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Open the Communication cell the checklist names and pick another person to tell, or remove the rule. Then publish again."
+  },
+  "E-COMM-017": {
+    "code": "E-COMM-017",
+    "feature": "COMM-1",
+    "user_message": "A knowledge map can't hold a Communication row: it has no steps to tell anyone about.",
+    "what_happened": "A Communication row was requested on a knowledge map, or Publish version found one on a map whose kind is Knowledge.",
+    "likely_cause": "The map was set to Knowledge after its Communication row was added, or the wrong map was picked.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Remove the Communication row (Remove Row), or keep this map as an Action map. Knowledge maps are read and signed off, never run."
+  },
+  "E-COMM-010": {
+    "code": "E-COMM-010",
+    "feature": "COMM-1",
+    "user_message": "Communication is switched off for this account.",
+    "what_happened": "A communication action was tried while the account's communication switch is off.",
+    "likely_cause": "An admin has not switched communication on, or switched it off.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "An admin switches communication on in Policies. It needs a fallback person first."
+  },
+  "E-COMM-011": {
+    "code": "E-COMM-011",
+    "feature": "COMM-1",
+    "user_message": "Choose who is told when nobody else can be.",
+    "what_happened": "A settings save was refused: communication cannot be on without a fallback person on this team.",
+    "likely_cause": "No fallback person was chosen, the chosen person was cleared while on, or the person is not on this team.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Pick a person from this team as the fallback, then save again."
+  },
+  "E-COMM-012": {
+    "code": "E-COMM-012",
+    "feature": "COMM-1",
+    "user_message": "Only an admin can change communication settings.",
+    "what_happened": "A settings or topic call came from someone who is not the account owner or a team admin.",
+    "likely_cause": "A member opened the settings page, or called the endpoint directly.",
+    "owner": "user",
+    "severity": "warn",
+    "fix_hint": "Ask an admin to make the change."
+  },
+  "E-COMM-018": {
+    "code": "E-COMM-018",
+    "feature": "COMM-1",
+    "user_message": "A time limit or quiet-hours setting is out of range.",
+    "what_happened": "A settings save was refused: a limit, quiet time, time zone or hourly cap was invalid, or the limits were out of order.",
+    "likely_cause": "A limit was under 5 minutes or over 14 days, was not a whole number, now was longer than today, or today longer than this week.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Use whole minutes from 5 to 20160, keep now <= today <= this week, and times like 21:00."
+  },
+  "E-COMM-019": {
+    "code": "E-COMM-019",
+    "feature": "COMM-1",
+    "user_message": "This topic is used by a published rule, so it cannot be deleted. Archive it instead.",
+    "what_happened": "A topic delete was refused because a published version carries a rule with this topic.",
+    "likely_cause": "The topic was used on a rule that was published.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Archive the topic. Archived topics stay readable so old versions still make sense."
+  },
+  "E-COMM-025": {
+    "code": "E-COMM-025",
+    "feature": "COMM-1",
+    "user_message": "That topic id or name is not allowed.",
+    "what_happened": "A topic add was refused: the id or name is not valid, or the topic already exists.",
+    "likely_cause": "The id had capitals or spaces, the name was empty or too long, or the same id was added twice.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Use lowercase letters, numbers and hyphens for the id, and a name up to 40 characters."
+  },
+  "E-COMM-040": {
+    "code": "E-COMM-040",
+    "feature": "COMM-1",
+    "user_message": "Matching an event to communication rules failed.",
+    "what_happened": "A step event or an exception was recorded, but the communication matcher failed. The event itself is safe; nobody was told yet.",
+    "likely_cause": "A bug in the matcher, or a database hiccup while it ran.",
+    "owner": "engineer",
+    "severity": "error",
+    "fix_hint": "The event is queued (comm_match_queue) and retried by the worker. If the queue keeps growing, look at the match.failed events and their Reference."
+  },
+  "E-COMM-020": {
+    "code": "E-COMM-020",
+    "feature": "COMM-1",
+    "user_message": "That pipe is not connected for this account.",
+    "what_happened": "An address or topic route was set for a pipe the account has not connected (or that does not exist).",
+    "likely_cause": "The pipe was never connected, was switched off, or the wrong pipe was picked.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "An admin connects the pipe first (Settings, Channels). In-app needs no address."
+  },
+  "E-COMM-022": {
+    "code": "E-COMM-022",
+    "feature": "COMM-1",
+    "user_message": "That address is not allowed.",
+    "what_happened": "An address or route destination was refused: it was empty, too long, on more than one line, a web link, or the person is not on this team.",
+    "likely_cause": "A web link or a name was pasted instead of the id the pipe uses, or the field was left empty.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Enter the person's id on that pipe (not a link). For a person who left, remove their address instead."
+  },
+  "E-COMM-030": {
+    "code": "E-COMM-030",
+    "feature": "COMM-1",
+    "user_message": "That notice was not found.",
+    "what_happened": "Got it was pressed on a notice that does not exist or belongs to someone else.",
+    "likely_cause": "An old link, a notice that was deleted with test data, or someone else's notice id.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Open the Notices list again; it shows only your own notices."
+  },
+  "E-COMM-031": {
+    "code": "E-COMM-031",
+    "feature": "COMM-1",
+    "user_message": "This notice is already closed.",
+    "what_happened": "Got it was pressed on a notice that was already acted on, acknowledged, cancelled or expired.",
+    "likely_cause": "The step was resolved (by anyone) or the job closed while the list was open.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Refresh the Notices list: closed notices leave the open list on their own."
+  },
+  "E-COMM-032": {
+    "code": "E-COMM-032",
+    "feature": "COMM-1",
+    "user_message": "There is nothing to send again.",
+    "what_happened": "Try again was pressed on a send that cannot be sent again: the in-app notice, a send that already went through, a pipe now switched off, a person with no address on it, or a second press of the same Try again.",
+    "likely_cause": "The send was already made good, or the pipe or the person's address changed since it failed.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Refresh the Health page. If the pipe is off or the address is missing, fix it in Settings > Channels, then press Try again."
+  },
+  "E-COMM-041": {
+    "code": "E-COMM-041",
+    "feature": "COMM-1",
+    "user_message": "A communication worker part failed.",
+    "what_happened": "One part of the communication worker (draining the queue, escalating, or expiring) raised an error. The other parts still ran.",
+    "likely_cause": "A bug in that part or a database hiccup during the run.",
+    "owner": "engineer",
+    "severity": "error",
+    "fix_hint": "Look at the comm.worker.part_failed event for the part's name and the matching failure event; the worker retries on its next run."
+  },
+  "E-COMM-007": {
+    "code": "E-COMM-007",
+    "feature": "COMM-1",
+    "user_message": "A system row can't own a stage or do work.",
+    "what_happened": "Something tried to make the Communication row (a system row) the owner of a stage, or to switch on \"does planned work\" for it. System rows belong to the map and never do work.",
+    "likely_cause": "An owner picker or a planned-work toggle listed or offered the Communication row.",
+    "owner": "engineer",
+    "severity": "warn",
+    "fix_hint": "Pick an actual actor row as the owner. If a picker lists the Communication row, it must exclude every system row (journey/system_row_kind)."
+  },
+  "E-COMM-008": {
+    "code": "E-COMM-008",
+    "feature": "COMM-1",
+    "user_message": "This map already has a Communication row.",
+    "what_happened": "A second Communication row was requested for a map that already has one. A map has at most one.",
+    "likely_cause": "The Add row button was shown (or pressed twice) although the row exists.",
+    "owner": "engineer",
+    "severity": "warn",
+    "fix_hint": "Use the existing Communication row. The Add row button must be disabled once the map has one."
+  },
+  "E-COMM-009": {
+    "code": "E-COMM-009",
+    "feature": "COMM-1",
+    "user_message": "The Communication row is added and edited with its own controls.",
+    "what_happened": "A generic path (add row, or a plain cell save that writes actor_fields) was used on the Communication row. Its rules are written only by the rules editor, which checks them.",
+    "likely_cause": "A screen or AI tool offered the generic add-row or cell-edit path for the Communication row.",
+    "owner": "engineer",
+    "severity": "warn",
+    "fix_hint": "Use the Communication row's own Add row button and the rules editor. The generic path must refuse, and does."
+  },
   "E-BRIEF-001": {
     "code": "E-BRIEF-001",
     "feature": "BRIEF-1",

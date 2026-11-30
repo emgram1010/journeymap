@@ -59,6 +59,7 @@ import ToolCallsPanel from './ToolCallsPanel';
 import AgentModelsPanel from './AgentModelsPanel';
 import StepUpsPanel from './StepUpsPanel';
 import ToolMapsPanel from './ToolMapsPanel';
+import CommunicationPanel from './CommunicationPanel';
 
 export default function HealthPage() {
   const [health, setHealth] = useState<OpsHealthResponse | null>(null);
@@ -146,6 +147,9 @@ export default function HealthPage() {
           </div>
         </div>
       )}
+
+      {/* COMM-1 story 09 - the communication worker, pipes, failed sends and Why not? */}
+      <CommunicationPanel />
 
       {/* COP-1 story 04 - who the AI tools worked for, and what was refused */}
       <ToolCallsPanel />

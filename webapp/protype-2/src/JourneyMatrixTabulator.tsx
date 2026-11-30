@@ -12,6 +12,7 @@ import {
   syncSelectedMatrixCellClasses,
   type CellLinkInfo,
 } from './journeyMatrixTabulatorHelpers';
+import {isSystemRow} from './communication/systemRow';
 import type {MatrixCell, Stage, Lens} from './types';
 import {doesPlannedWork} from './stageOwnerModel';
 
@@ -117,16 +118,18 @@ export default function JourneyMatrixTabulator({
   // ever applies to the OTHER rows, so lensIndex/lensCount below are
   // computed against that subset, not the full list.
   const orderedLenses = useMemo(() => {
-    const others = lenses.filter((l) => l.templateKey !== 'items-v1');
-    const itemsRows = lenses.filter((l) => l.templateKey === 'items-v1');
-    return {others, all: [...others, ...itemsRows]};
+    // COMM-1 story 01 - the rule is "every SYSTEM row goes last" (Items,
+    // Communication), asked of one place (communication/systemRow.ts).
+    const others = lenses.filter((l) => !isSystemRow(l.templateKey));
+    const systemRows = lenses.filter((l) => isSystemRow(l.templateKey));
+    return {others, all: [...others, ...systemRows]};
   }, [lenses]);
 
   const tableData = useMemo(
     () =>
       orderedLenses.all.map((lens) => {
-        const isItemsRow = lens.templateKey === 'items-v1';
-        const lensIndex = isItemsRow ? orderedLenses.others.length : orderedLenses.others.indexOf(lens);
+        const isSystemLensRow = isSystemRow(lens.templateKey);
+        const lensIndex = isSystemLensRow ? orderedLenses.others.length : orderedLenses.others.indexOf(lens);
         const row: Record<string, string | boolean | number> = {
           id: lens.id,
           // ORD-1 — row position, so the row header can draw its seams and arrows.
@@ -362,6 +365,7 @@ export default function JourneyMatrixTabulator({
               ? {index: Number(rowData.lensIndex), count: Number(rowData.lensCount)}
               : undefined,
             isItemsRow: rowData.lensTemplateKey === 'items-v1',
+            isCommunicationRow: rowData.lensTemplateKey === 'communication-v1',
           });
         },
       },

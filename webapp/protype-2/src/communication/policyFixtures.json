@@ -1,0 +1,64 @@
+{
+  "defaults": {
+    "enabled": false,
+    "fallback_user_id": 0,
+    "limit_now_minutes": 15,
+    "limit_today_minutes": 240,
+    "limit_week_minutes": 2880,
+    "quiet_from": "21:00",
+    "quiet_to": "07:00",
+    "timezone": "UTC",
+    "hourly_cap": 12
+  },
+  "limit_cases": [
+    {"name": "defaults are fine", "patch": {}, "ok": true},
+    {"name": "now 5 is the lowest allowed", "patch": {"limit_now_minutes": 5}, "ok": true},
+    {"name": "now 4 is too low", "patch": {"limit_now_minutes": 4}, "ok": false, "code": "E-COMM-018", "field": "limit_now_minutes"},
+    {"name": "week 14 days (20160) is the highest allowed", "patch": {"limit_week_minutes": 20160}, "ok": true},
+    {"name": "week 14 days + 1 minute is too high", "patch": {"limit_week_minutes": 20161}, "ok": false, "code": "E-COMM-018", "field": "limit_week_minutes"},
+    {"name": "now must not be longer than today", "patch": {"limit_now_minutes": 300}, "ok": false, "code": "E-COMM-018", "field": "limit_now_minutes"},
+    {"name": "today must not be longer than this week", "patch": {"limit_today_minutes": 3000}, "ok": false, "code": "E-COMM-018", "field": "limit_today_minutes"},
+    {"name": "equal limits are allowed", "patch": {"limit_now_minutes": 240, "limit_today_minutes": 240, "limit_week_minutes": 240}, "ok": true},
+    {"name": "a limit that is not a whole number is refused", "patch": {"limit_now_minutes": 7.5}, "ok": false, "code": "E-COMM-018", "field": "limit_now_minutes"},
+    {"name": "quiet time must be HH:MM", "patch": {"quiet_from": "9pm"}, "ok": false, "code": "E-COMM-018", "field": "quiet_from"},
+    {"name": "quiet time hour 24 is refused", "patch": {"quiet_to": "24:00"}, "ok": false, "code": "E-COMM-018", "field": "quiet_to"},
+    {"name": "hourly cap 0 is refused (not 'no cap')", "patch": {"hourly_cap": 0}, "ok": false, "code": "E-COMM-018", "field": "hourly_cap"},
+    {"name": "hourly cap 101 is refused", "patch": {"hourly_cap": 101}, "ok": false, "code": "E-COMM-018", "field": "hourly_cap"},
+    {"name": "an unknown time zone is refused", "patch": {"timezone": "Mars/Base"}, "ok": false, "code": "E-COMM-018", "field": "timezone"},
+    {"name": "a real time zone is accepted", "patch": {"timezone": "America/Chicago"}, "ok": true}
+  ],
+  "switch_on_cases": [
+    {"name": "on without a fallback person is refused", "current": {}, "patch": {"enabled": true}, "ok": false, "code": "E-COMM-011", "message": "Choose who is told when nobody else can be. (E-COMM-011)"},
+    {"name": "on with a fallback person in the same save", "current": {}, "patch": {"enabled": true, "fallback_user_id": 7}, "ok": true},
+    {"name": "on when a fallback person is already saved", "current": {"fallback_user_id": 7}, "patch": {"enabled": true}, "ok": true},
+    {"name": "clearing the fallback person while on is refused", "current": {"enabled": true, "fallback_user_id": 7}, "patch": {"fallback_user_id": 0}, "ok": false, "code": "E-COMM-011"},
+    {"name": "switching off never needs a fallback person", "current": {"enabled": true, "fallback_user_id": 7}, "patch": {"enabled": false}, "ok": true}
+  ],
+  "quiet_cases": [
+    {"name": "22:00 local, crossing midnight, is quiet", "at": "2026-06-10T03:00:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": true},
+    {"name": "08:00 local is not quiet", "at": "2026-06-10T13:00:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": false},
+    {"name": "07:00 local sharp is not quiet (end is exclusive)", "at": "2026-06-10T12:00:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": false},
+    {"name": "21:00 local sharp is quiet (start is inclusive)", "at": "2026-06-10T02:00:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "this_week", "quiet": true},
+    {"name": "01:00 local, after midnight, is quiet", "at": "2026-06-10T06:00:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": true},
+    {"name": "'now' is never held, even at 22:00", "at": "2026-06-10T03:00:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "now", "quiet": false},
+    {"name": "winter 21:00 CST is quiet", "at": "2026-01-15T03:00:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": true},
+    {"name": "winter 20:59 CST is not quiet", "at": "2026-01-15T02:59:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": false},
+    {"name": "spring forward: 01:30 CST is quiet", "at": "2026-03-08T07:30:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": true},
+    {"name": "spring forward: 03:30 CDT (after the jump) is quiet", "at": "2026-03-08T08:30:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": true},
+    {"name": "spring forward: 06:59 CDT is quiet", "at": "2026-03-08T11:59:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": true},
+    {"name": "spring forward: 07:00 CDT is not quiet", "at": "2026-03-08T12:00:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": false},
+    {"name": "fall back: first 01:30 (CDT) is quiet", "at": "2026-11-01T06:30:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": true},
+    {"name": "fall back: second 01:30 (CST) is quiet", "at": "2026-11-01T07:30:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": true},
+    {"name": "fall back: 07:00 CST is not quiet", "at": "2026-11-01T13:00:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": false},
+    {"name": "the same instant is 08:00 in UTC (not quiet)", "at": "2026-06-10T08:00:00Z", "tz": "UTC", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": false},
+    {"name": "the same instant is 03:00 in Chicago (quiet)", "at": "2026-06-10T08:00:00Z", "tz": "America/Chicago", "from": "21:00", "to": "07:00", "urgency": "today", "quiet": true},
+    {"name": "a daytime window: 14:00 is inside 13:00-15:00", "at": "2026-06-10T14:00:00Z", "tz": "UTC", "from": "13:00", "to": "15:00", "urgency": "today", "quiet": true},
+    {"name": "a daytime window: 16:00 is outside 13:00-15:00", "at": "2026-06-10T16:00:00Z", "tz": "UTC", "from": "13:00", "to": "15:00", "urgency": "today", "quiet": false},
+    {"name": "from equal to to means no quiet hours", "at": "2026-06-10T03:00:00Z", "tz": "UTC", "from": "07:00", "to": "07:00", "urgency": "today", "quiet": false}
+  ],
+  "policy_for_cases": [
+    {"name": "no row gives every default", "row": null, "expect": {"enabled": false, "limit_now_minutes": 15, "limit_today_minutes": 240, "limit_week_minutes": 2880, "quiet_from": "21:00", "quiet_to": "07:00", "timezone": "UTC", "hourly_cap": 12, "timezone_is_default": true}},
+    {"name": "0 and empty text count as not set", "row": {"enabled": true, "fallback_user_id": 9, "limit_now_minutes": 0, "limit_today_minutes": 0, "limit_week_minutes": 0, "quiet_from": "", "quiet_to": "", "timezone": "", "hourly_cap": 0}, "expect": {"enabled": true, "fallback_user_id": 9, "limit_now_minutes": 15, "limit_today_minutes": 240, "limit_week_minutes": 2880, "quiet_from": "21:00", "quiet_to": "07:00", "timezone": "UTC", "hourly_cap": 12, "timezone_is_default": true}},
+    {"name": "saved values win", "row": {"enabled": true, "fallback_user_id": 9, "limit_now_minutes": 30, "limit_today_minutes": 480, "limit_week_minutes": 4320, "quiet_from": "22:00", "quiet_to": "06:00", "timezone": "America/Chicago", "hourly_cap": 5}, "expect": {"enabled": true, "fallback_user_id": 9, "limit_now_minutes": 30, "limit_today_minutes": 480, "limit_week_minutes": 4320, "quiet_from": "22:00", "quiet_to": "06:00", "timezone": "America/Chicago", "hourly_cap": 5, "timezone_is_default": false}}
+  ]
+}

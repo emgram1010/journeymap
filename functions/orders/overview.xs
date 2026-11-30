@@ -206,6 +206,7 @@ function "orders/overview" {
     }
 
     // Order jobs dated yesterday (UTC) or later that are not on any day yet.
+    // An order with no start date (a return / pickup, e.g. "88-R") is dated by its end date (fix 2026-11-28).
     var $y_ms {
       value = $now_ms - 86400000
     }
@@ -215,7 +216,7 @@ function "orders/overview" {
     }
 
     db.query work_item_origin {
-      where = $db.work_item_origin.account_id == $acct && $db.work_item_origin.work_item_id != 0 && $db.work_item_origin.starts_on >= $yesterday
+      where = $db.work_item_origin.account_id == $acct && $db.work_item_origin.work_item_id != 0 && (($db.work_item_origin.starts_on >= $yesterday) || ($db.work_item_origin.starts_on == "" && $db.work_item_origin.ends_on >= $yesterday))
       sort = {work_item_origin.starts_on: "asc"}
       return = {type: "list"}
     } as $recent
@@ -328,10 +329,18 @@ function "orders/overview" {
       value = 0
     }
 
+    var $work_on {
+      value = ""
+    }
+
     foreach ($recent) {
       each as $rw {
         var.update $jkey {
           value = "k:" ~ ($rw.work_item_id|to_text)
+        }
+
+        var.update $work_on {
+          value = (($rw.starts_on != "") ? $rw.starts_on : $rw.ends_on)
         }
 
         var.update $placed_n {
@@ -339,7 +348,7 @@ function "orders/overview" {
         }
 
         array.push $staged_waiting {
-          value = {work_item_id: $rw.work_item_id, source_system: $rw.source_system, order_number: $rw.order_number, starts_on: $rw.starts_on, fulfilment: $rw.fulfilment, is_free: ($placed_n == 0)}
+          value = {work_item_id: $rw.work_item_id, source_system: $rw.source_system, order_number: $rw.order_number, starts_on: $work_on, fulfilment: $rw.fulfilment, is_free: ($placed_n == 0)}
         }
       }
     }

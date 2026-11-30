@@ -86,6 +86,7 @@ export const formatLensCellMarkup = ({
   doesPlannedWork,
   position,
   isItemsRow,
+  isCommunicationRow,
 }: {
   label: string;
   actorType?: string;
@@ -97,7 +98,14 @@ export const formatLensCellMarkup = ({
   /** ITEM-1 (D-1) — the Items row (template_key = "items-v1"): never draggable, no edit/planned-work
    * controls (neither applies), "Choose items" + "Remove row" instead. */
   isItemsRow?: boolean;
+  /** COMM-1 story 01 - the Communication row (template_key = "communication-v1"): a system row, so never
+   * draggable, never an owner, no edit or planned-work controls. Removed with the toolbar's Delete row. */
+  isCommunicationRow?: boolean;
 }) => {
+  if (isCommunicationRow && lensId) {
+    return `<div class="jm-lens-cell jm-system-row jm-communication-row"><div class="jm-lens-cell-body"><span class="jm-lens-label">${escapeHtml(label)}</span><span class="jm-lens-actor-pill">system</span></div></div>`;
+  }
+
   if (isItemsRow && lensId) {
     const chooseBtn = `<button class="jm-items-choose-btn" data-choose-items-lens-id="${escapeHtml(lensId)}" title="Choose which items this map uses" type="button">Choose items</button>`;
     const removeBtn = `<button class="jm-items-remove-btn" data-remove-items-row-lens-id="${escapeHtml(lensId)}" title="Remove the Items row" type="button">Remove row</button>`;
@@ -425,6 +433,23 @@ export const formatMatrixCellMarkup = ({
       <div class="jm-grid-cell jm-items-cell ${selectedClass}"${cellIdAttribute} style="position:relative">
         <div class="jm-grid-content" style="overflow:visible">
           <span class="jm-items-summary ${isIncomplete ? 'is-incomplete' : ''}">${escapeHtml(summary)}</span>
+        </div>
+        ${linkIndicator}
+        <div class="jm-grid-meta">${indicator}</div>
+      </div>
+    `;
+  }
+
+  // COMM-1 story 01 - the Communication row's compact summary ("no rules" / "2 rules"),
+  // never the generic text path. The rules themselves are edited in story 02.
+  if (templateKey === 'communication-v1') {
+    const commFields = (meta?.actorFields ?? {}) as {rules?: unknown[]};
+    const ruleCount = Array.isArray(commFields.rules) ? commFields.rules.length : 0;
+    const commSummary = ruleCount === 0 ? 'no rules' : `${ruleCount} ${ruleCount === 1 ? 'rule' : 'rules'}`;
+    return `
+      <div class="jm-grid-cell jm-communication-cell ${selectedClass}"${cellIdAttribute} style="position:relative">
+        <div class="jm-grid-content" style="overflow:visible">
+          <span class="jm-communication-summary">${escapeHtml(commSummary)}</span>
         </div>
         ${linkIndicator}
         <div class="jm-grid-meta">${indicator}</div>

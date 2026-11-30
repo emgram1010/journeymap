@@ -350,6 +350,61 @@ function "pub/canonical_hash" {
       }
     }
 
+    // ── COMM-1 story 03 - the communication rules frozen with the version ───────
+    // Presence-gated like the brief: only a snapshot of a map WITH rules has the block, so every other
+    // version re-serialises to exactly its old bytes. Field order is fixed (twin: versionHash.ts).
+    var $communication {
+      value = $input.snapshot.communication ?? []
+    }
+
+    foreach ($communication) {
+      each as $cm {
+        var $cr_stage_key {
+          value = ($cm.stage_key ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $cr_rule_key {
+          value = ($cm.rule_key ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $cr_kind {
+          value = ($cm.kind ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $cr_trigger {
+          value = ($cm.trigger ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $cr_reason_code {
+          value = ($cm.reason_code ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $cr_audience {
+          value = ($cm.audience ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $cr_expected_action {
+          value = ($cm.expected_action ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $cr_urgency {
+          value = ($cm.urgency ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $cr_topic {
+          value = ($cm.topic ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var $cr_message {
+          value = ($cm.message ?? "")|replace:"\\":"\\\\"|replace:"|":"\\p"|replace:"\r":""|replace:"\n":"\\n"
+        }
+
+        var.update $out {
+          value = $out ~ "crule|" ~ $cr_stage_key ~ "|" ~ $cr_rule_key ~ "|" ~ $cr_kind ~ "|" ~ $cr_trigger ~ "|" ~ $cr_reason_code ~ "|" ~ $cr_audience ~ "|" ~ $cr_expected_action ~ "|" ~ $cr_urgency ~ "|" ~ $cr_topic ~ "|" ~ $cr_message ~ "\n"
+        }
+      }
+    }
+
     var $hash {
       value = $out|sha256
     }

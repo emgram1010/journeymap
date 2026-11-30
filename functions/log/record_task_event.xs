@@ -425,6 +425,18 @@ function "log/record_task_event" {
       value = ($reject_code == "" && $is_duplicate == false)
     }
 
+    // COMM-1 stories 05 + 08 (D-10) - every event except a note can close a notice or fire a rule, so ONE
+    // queue row is written inside the event's own transaction (event and queue row succeed or fail together:
+    // a crash before matching loses nothing). Matching and closing do NOT run here: the communication worker
+    // (communication/worker_run, every minute) drains the queue, so recording a step is never slowed by it.
+    var $comm_queue_event {
+      value = ($input.event_type != "note")
+    }
+
+    var $comm_zero {
+      value = 0
+    }
+
     conditional {
       if ($will_write) {
         db.transaction {
@@ -445,6 +457,19 @@ function "log/record_task_event" {
                 client_event_id     : $input.client_event_id
               }
             } as $row
+
+            conditional {
+              if ($comm_queue_event) {
+                db.add comm_match_queue {
+                  data = {
+                    activity_log_id: $row.id
+                    account_id     : $actor.account_id
+                    work_task_id   : $input.work_task_id
+                    attempts       : $comm_zero
+                  }
+                } as $_comm_queued
+              }
+            }
 
             db.patch work_task {
               field_name = "id"
@@ -484,6 +509,7 @@ function "log/record_task_event" {
             }
           }
         }
+
       }
     }
 

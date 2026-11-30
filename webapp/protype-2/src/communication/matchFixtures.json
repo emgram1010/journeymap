@@ -1,0 +1,484 @@
+{
+  "rule": {
+    "rule_key": "r-1",
+    "stage_key": "s2",
+    "kind": "push",
+    "trigger": "step.blocked",
+    "reason_code": "",
+    "audience": "plan_admins",
+    "expected_action": "resolve_block",
+    "urgency": "now",
+    "topic": "",
+    "message": "Check {job}"
+  },
+  "trigger_cases": [
+    {
+      "event_type": "blocked",
+      "trigger": "step.blocked"
+    },
+    {
+      "event_type": "completed",
+      "trigger": "step.completed"
+    },
+    {
+      "event_type": "skipped",
+      "trigger": "step.skipped"
+    },
+    {
+      "event_type": "reopened",
+      "trigger": "step.reopened"
+    },
+    {
+      "event_type": "started",
+      "trigger": ""
+    },
+    {
+      "event_type": "unblocked",
+      "trigger": ""
+    },
+    {
+      "event_type": "note",
+      "trigger": ""
+    },
+    {
+      "event_type": "",
+      "trigger": ""
+    }
+  ],
+  "select_cases": [
+    {
+      "name": "a push rule on this stage and trigger matches",
+      "rules": [
+        {}
+      ],
+      "newer": [],
+      "stage_key": "s2",
+      "trigger": "step.blocked",
+      "reason_code": "",
+      "push": [
+        "r-1"
+      ],
+      "fyi": [],
+      "reason": ""
+    },
+    {
+      "name": "another stage does not match: R-02",
+      "rules": [
+        {
+          "stage_key": "s1"
+        }
+      ],
+      "newer": [],
+      "stage_key": "s2",
+      "trigger": "step.blocked",
+      "reason_code": "",
+      "push": [],
+      "fyi": [],
+      "reason": "R-02"
+    },
+    {
+      "name": "another trigger does not match: R-02",
+      "rules": [
+        {
+          "trigger": "step.completed"
+        }
+      ],
+      "newer": [],
+      "stage_key": "s2",
+      "trigger": "step.blocked",
+      "reason_code": "",
+      "push": [],
+      "fyi": [],
+      "reason": "R-02"
+    },
+    {
+      "name": "no rules at all: R-02",
+      "rules": [],
+      "newer": [],
+      "stage_key": "s2",
+      "trigger": "step.blocked",
+      "reason_code": "",
+      "push": [],
+      "fyi": [],
+      "reason": "R-02"
+    },
+    {
+      "name": "only a newer version has the rule: R-03",
+      "rules": [],
+      "newer": [
+        {}
+      ],
+      "stage_key": "s2",
+      "trigger": "step.blocked",
+      "reason_code": "",
+      "push": [],
+      "fyi": [],
+      "reason": "R-03"
+    },
+    {
+      "name": "the pinned version wins even when a newer one differs",
+      "rules": [
+        {
+          "rule_key": "r-old"
+        }
+      ],
+      "newer": [
+        {
+          "rule_key": "r-new"
+        }
+      ],
+      "stage_key": "s2",
+      "trigger": "step.blocked",
+      "reason_code": "",
+      "push": [
+        "r-old"
+      ],
+      "fyi": [],
+      "reason": ""
+    },
+    {
+      "name": "an FYI rule goes to the report only: R-04",
+      "rules": [
+        {
+          "kind": "fyi",
+          "audience": "",
+          "expected_action": "",
+          "urgency": ""
+        }
+      ],
+      "newer": [],
+      "stage_key": "s2",
+      "trigger": "step.blocked",
+      "reason_code": "",
+      "push": [],
+      "fyi": [
+        "r-1"
+      ],
+      "reason": "R-04"
+    },
+    {
+      "name": "push and FYI together: push opens, FYI reported",
+      "rules": [
+        {},
+        {
+          "rule_key": "r-2",
+          "kind": "fyi"
+        }
+      ],
+      "newer": [],
+      "stage_key": "s2",
+      "trigger": "step.blocked",
+      "reason_code": "",
+      "push": [
+        "r-1"
+      ],
+      "fyi": [
+        "r-2"
+      ],
+      "reason": ""
+    },
+    {
+      "name": "exception rule with no reason filter matches any reason",
+      "rules": [
+        {
+          "trigger": "exception.raised"
+        }
+      ],
+      "newer": [],
+      "stage_key": "s2",
+      "trigger": "exception.raised",
+      "reason_code": "missing_information",
+      "push": [
+        "r-1"
+      ],
+      "fyi": [],
+      "reason": ""
+    },
+    {
+      "name": "exception rule with the same reason matches",
+      "rules": [
+        {
+          "trigger": "exception.raised",
+          "reason_code": "missing_information"
+        }
+      ],
+      "newer": [],
+      "stage_key": "s2",
+      "trigger": "exception.raised",
+      "reason_code": "missing_information",
+      "push": [
+        "r-1"
+      ],
+      "fyi": [],
+      "reason": ""
+    },
+    {
+      "name": "exception rule with a different reason does not: R-02",
+      "rules": [
+        {
+          "trigger": "exception.raised",
+          "reason_code": "missing_information"
+        }
+      ],
+      "newer": [],
+      "stage_key": "s2",
+      "trigger": "exception.raised",
+      "reason_code": "something_went_wrong",
+      "push": [],
+      "fyi": [],
+      "reason": "R-02"
+    },
+    {
+      "name": "the reason filter is ignored for non-exception triggers",
+      "rules": [
+        {
+          "reason_code": "missing_information"
+        }
+      ],
+      "newer": [],
+      "stage_key": "s2",
+      "trigger": "step.blocked",
+      "reason_code": "other",
+      "push": [
+        "r-1"
+      ],
+      "fyi": [],
+      "reason": ""
+    },
+    {
+      "name": "two push rules on one stage both match, in rule-key order",
+      "rules": [
+        {
+          "rule_key": "r-b"
+        },
+        {
+          "rule_key": "r-a",
+          "audience": "step_performer"
+        }
+      ],
+      "newer": [],
+      "stage_key": "s2",
+      "trigger": "step.blocked",
+      "reason_code": "",
+      "push": [
+        "r-a",
+        "r-b"
+      ],
+      "fyi": [],
+      "reason": ""
+    }
+  ],
+  "recipient_cases": [
+    {
+      "name": "people found, actor not among them",
+      "people": [
+        5,
+        6
+      ],
+      "actor": 9,
+      "fallback": 2,
+      "recipients": [
+        {
+          "user_id": 5,
+          "no_owner": false
+        },
+        {
+          "user_id": 6,
+          "no_owner": false
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "name": "the actor is dropped from the list",
+      "people": [
+        5,
+        9
+      ],
+      "actor": 9,
+      "fallback": 2,
+      "recipients": [
+        {
+          "user_id": 5,
+          "no_owner": false
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "name": "the actor was the only person: nobody is told (R-12)",
+      "people": [
+        9
+      ],
+      "actor": 9,
+      "fallback": 2,
+      "recipients": [],
+      "reason": "R-12"
+    },
+    {
+      "name": "nobody on the step: the fallback person, marked no owner (R-05)",
+      "people": [],
+      "actor": 9,
+      "fallback": 2,
+      "recipients": [
+        {
+          "user_id": 2,
+          "no_owner": true
+        }
+      ],
+      "reason": "R-05"
+    },
+    {
+      "name": "nobody on the step and the actor IS the fallback: still told (no owner is a problem to fix)",
+      "people": [],
+      "actor": 2,
+      "fallback": 2,
+      "recipients": [
+        {
+          "user_id": 2,
+          "no_owner": true
+        }
+      ],
+      "reason": "R-05"
+    },
+    {
+      "name": "the same person twice is told once",
+      "people": [
+        5,
+        5,
+        6
+      ],
+      "actor": 9,
+      "fallback": 2,
+      "recipients": [
+        {
+          "user_id": 5,
+          "no_owner": false
+        },
+        {
+          "user_id": 6,
+          "no_owner": false
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "name": "zero ids are ignored",
+      "people": [
+        0,
+        5
+      ],
+      "actor": 9,
+      "fallback": 2,
+      "recipients": [
+        {
+          "user_id": 5,
+          "no_owner": false
+        }
+      ],
+      "reason": ""
+    },
+    {
+      "name": "nobody and no fallback (cannot happen while on): nobody, R-05",
+      "people": [],
+      "actor": 9,
+      "fallback": 0,
+      "recipients": [],
+      "reason": "R-05"
+    },
+    {
+      "name": "no next or previous step on this job: nobody told, never the fallback (R-14)",
+      "people": [],
+      "actor": 9,
+      "fallback": 2,
+      "no_target": true,
+      "recipients": [],
+      "reason": "R-14"
+    },
+    {
+      "name": "no target wins even when people were found",
+      "people": [
+        5
+      ],
+      "actor": 9,
+      "fallback": 2,
+      "no_target": true,
+      "recipients": [],
+      "reason": "R-14"
+    }
+  ],
+  "neighbour_cases": [
+    {
+      "order": [
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "stage": "s2",
+      "dir": "next",
+      "expect": "s3"
+    },
+    {
+      "order": [
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "stage": "s2",
+      "dir": "previous",
+      "expect": "s1"
+    },
+    {
+      "order": [
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "stage": "s3",
+      "dir": "next",
+      "expect": ""
+    },
+    {
+      "order": [
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "stage": "s1",
+      "dir": "previous",
+      "expect": ""
+    },
+    {
+      "order": [
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "stage": "s9",
+      "dir": "next",
+      "expect": ""
+    }
+  ],
+  "deadline_cases": [
+    {
+      "opened_at": 1800000000000,
+      "urgency": "now",
+      "expect": 1800000900000
+    },
+    {
+      "opened_at": 1800000000000,
+      "urgency": "today",
+      "expect": 1800014400000
+    },
+    {
+      "opened_at": 1800000000000,
+      "urgency": "this_week",
+      "expect": 1800172800000
+    },
+    {
+      "opened_at": 1800000000000,
+      "urgency": "",
+      "expect": 1800014400000
+    }
+  ]
+}

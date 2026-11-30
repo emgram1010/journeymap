@@ -1303,6 +1303,45 @@ query "work-task/{work_task_id}/exception" verb=POST {
       }
     }
 
+    // COMM-1 story 05 - "exception raised" rules, matched AFTER everything above committed. A matcher
+    // failure never fails the send: it is caught and logged (E-COMM-040). The parent's own "blocked" (if
+    // any) was already matched by log/record_task_event as a step.blocked event.
+    try_catch {
+      try {
+        group {
+          stack {
+            function.run "communication/match_event" {
+              input = {
+                source_kind   : "exception"
+                source_id     : $exception_id
+                timer_trigger : ""
+                correlation_id: $input.correlation_id
+              }
+            } as $_comm_match
+          }
+        }
+      }
+
+      catch {
+        function.run "ops/log_event" {
+          input = {
+            feature       : "comm"
+            step          : "match.failed"
+            outcome       : "failure"
+            severity      : "error"
+            user_id       : $actor.user_id
+            account_id    : $actor.account_id
+            entity_type   : "work_task"
+            entity_id     : $task.id
+            correlation_id: $input.correlation_id
+            error_code    : "E-COMM-040"
+            message       : "The work was sent; matching it to communication rules failed."
+            metadata      : {exception_id: $exception_id}
+          }
+        }
+      }
+    }
+
     db.query work_item_line {
       where = $db.work_item_line.work_item_id == $job.id
       return = {type: "list"}

@@ -76,6 +76,28 @@ tool fill_cells {
       }
     }
 
+    // COMM-1 story 02 - which lenses are the Communication row, keyed "k:" + lens id so a key is never
+    // empty. Built once, with a condition on the loop item only; read per cell below.
+    var $comm_lens_map {
+      value = {}
+    }
+
+    foreach ($lenses) {
+      each as $cl {
+        conditional {
+          if ($cl.template_key == "communication-v1") {
+            var $comm_slot {
+              value = "k:" ~ ($cl.id|to_text)
+            }
+
+            var.update $comm_lens_map {
+              value = $comm_lens_map|set:$comm_slot:true
+            }
+          }
+        }
+      }
+    }
+
     var $written {
       value = 0
     }
@@ -145,6 +167,14 @@ tool fill_cells {
               value = $cell_map|get:$cell_key
             }
 
+            var $cell_comm_slot {
+              value = "k:" ~ ($matched_lens.id|to_text)
+            }
+
+            var $is_comm_cell {
+              value = $comm_lens_map|get:$cell_comm_slot:null
+            }
+
             conditional {
               if ($cell == null) {
                 var.update $skipped {
@@ -153,6 +183,17 @@ tool fill_cells {
 
                 array.push $skipped_detail {
                   value = {stage_key: $upd.stage_key, lens_key: $upd.lens_key, reason: "not_found"}
+                }
+              }
+
+              // COMM-1 story 02: a Communication cell holds rules, written only by their own editor.
+              elseif ($is_comm_cell == true) {
+                var.update $skipped {
+                  value = $skipped + 1
+                }
+
+                array.push $skipped_detail {
+                  value = {stage_key: $upd.stage_key, lens_key: $upd.lens_key, reason: "communication_row_use_rules_editor"}
                 }
               }
 

@@ -74,6 +74,14 @@ query "journey_cell/update/{journey_cell_id}" verb=PATCH {
       error = "Edit an Items cell with the Items cell editor. (E-ITM-010)"
     }
 
+    // COMM-1 story 01 - same rule for the Communication row: its cells hold
+    // rules in actor_fields, written only by the rule editor (story 02), which
+    // validates them. Writing them here would skip that.
+    precondition ($cell_lens.template_key != "communication-v1" || $writes_actor_fields == false) {
+      error_type = "inputerror"
+      error = "The Communication row is added and edited with its own controls. (E-COMM-009)"
+    }
+
     precondition (($raw_input|keys|count) > 0) {
       error = "Provide at least one of content, status, is_locked, or actor_fields"
     }

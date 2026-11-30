@@ -121,6 +121,12 @@ import {listItemTypes} from './catalog/catalogApi';
 import {listMethods} from './catalog/catalogApi';
 import type {ItemType, CatalogMethod} from './catalog/catalogTypes';
 import {createItemsRow, deleteItemsRow, setItemsRowItems, saveItemsCell, getItemsRowItems, type ChosenItemDetail} from './items/itemsApi';
+import {createCommunicationRow, saveCommunicationRules} from './communication/communicationApi';
+import {CommunicationCellEditor, type CommunicationCellEditorHandle} from './communication/CommunicationCellEditor';
+import {describeRule, type CommRule} from './communication/ruleValidation';
+import {COMMUNICATION_TEMPLATE_KEY, isSystemRow} from './communication/systemRow';
+import {communicationFindings, type FrozenRule} from './communication/gateFindings';
+import {buildCommunicationBlock} from './communication/snapshotBlock';
 import {ItemsCellEditor, type ItemsCellEditorHandle} from './items/ItemsCellEditor';
 import {ItemsPickerModal} from './items/ItemsPickerModal';
 
@@ -1259,6 +1265,41 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
   // AUTH-1 (US-AUTH-1-01/04) — map readiness, recomputed whenever the map's
   // title, stages, lenses, or cells change. Feeds the ready marks, progress
   // line, checklist, and (eventually, PUB-1) the publish gate.
+  // COMM-1 story 03 - the same rule findings the publish gate gives (twin of communication/gate_findings),
+  // shown in the checklist at once. The server checks again on Publish version; it is the real gate.
+  const communicationGate = useMemo(() => {
+    const commLenses = lenses.filter((l) => l.templateKey === COMMUNICATION_TEMPLATE_KEY);
+    const cellByStage = new Map<string, string>();
+    const ruleByKey = new Map<string, FrozenRule>();
+    if (commLenses.length === 0) return {blockers: [], warnings: [], cellByStage, ruleByKey};
+    const commLensIds = new Set(commLenses.map((l) => l.id));
+    const stageKeyById = new Map(stages.map((s) => [s.id, s.key ?? s.id]));
+    const rules: FrozenRule[] = [];
+    for (const cell of cells) {
+      if (!commLensIds.has(cell.lensId)) continue;
+      const stageKey = stageKeyById.get(cell.stageId);
+      if (!stageKey) continue;
+      if (!cellByStage.has(stageKey)) cellByStage.set(stageKey, cell.id);
+      // A hand-edited or malformed cell (rules not a list, or a non-object entry) must not crash the page.
+      const raw = (cell.actorFields as {rules?: unknown} | null)?.rules;
+      const saved = (Array.isArray(raw) ? raw : []).filter((r): r is CommRule => !!r && typeof r === 'object');
+      for (const r of saved) {
+        const frozen = {...r, stage_key: stageKey} as FrozenRule;
+        rules.push(frozen);
+        if (frozen.rule_key) ruleByKey.set(frozen.rule_key, frozen);
+      }
+    }
+    const stageKeys = stages.map((s) => s.key ?? s.id);
+    const block = buildCommunicationBlock(stageKeys, rules) ?? [];
+    const found = communicationFindings({
+      stages: stageKeys.map((key) => ({key})),
+      rules: block,
+      communicationRowCount: commLenses.length,
+      kind: String(mapKindInfo.kind ?? 'action'),
+    });
+    return {...found, cellByStage, ruleByKey};
+  }, [lenses, stages, cells, mapKindInfo.kind]);
+
   const mapReadiness = useMemo(() => {
     // MAPKIND-1 (US-MAPKIND-1-05) — a knowledge map is read and signed off, never planned, so its
     // checklist is the light one (name, stages, written text). Twin of the server gate's knowledge branch.
@@ -1303,6 +1344,10 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
     return computeMapReadiness({workTypeName: journeyMapRecord?.title ?? null}, readinessStages, readinessLenses, cellsByStage);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [journeyMapRecord?.title, stages, lenses, cells, mapKindInfo.kind]);
+
+  // COMM-1 story 03 (Opus review) - the rule check is part of "ready": Publish version and the
+  // readiness pill must agree with the checklist, not only with the stage checks.
+  const publishReady = mapReadiness.ready && communicationGate.blockers.length === 0;
 
   // stage.key/id → ready, for the matrix's per-stage ready marks.
   const stageReadinessMap = useMemo(
@@ -1768,11 +1813,18 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
   // stay on screen. The ref is null for every other kind of cell, because
   // the editor is only mounted for the Items row.
   const itemsCellEditorRef = useRef<ItemsCellEditorHandle | null>(null);
+  // COMM-1 story 02 - the same rule for a Communication cell's rules draft.
+  const communicationCellEditorRef = useRef<CommunicationCellEditorHandle | null>(null);
 
   const handleCloseSelectedCell = useCallback(() => {
     void (async () => {
       const didSaveItemsCell = await (itemsCellEditorRef.current?.saveIfChanged() ?? Promise.resolve(true));
       if (!didSaveItemsCell) {
+        return;
+      }
+
+      const didSaveCommunicationCell = await (communicationCellEditorRef.current?.saveIfChanged() ?? Promise.resolve(true));
+      if (!didSaveCommunicationCell) {
         return;
       }
 
@@ -2023,6 +2075,8 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
 
   // ── ITEM-1 — the Items row: create/remove, choose items, save a cell ─────
   const itemsLens = lenses.find((l) => l.templateKey === 'items-v1') ?? null;
+  // COMM-1 story 01 - the Communication row (a system row): at most one per map.
+  const communicationLens = lenses.find((l) => l.templateKey === COMMUNICATION_TEMPLATE_KEY) ?? null;
   const [catalogItemTypes, setCatalogItemTypes] = useState<ItemType[]>([]);
   const [catalogMethods, setCatalogMethods] = useState<CatalogMethod[]>([]);
   const [itemsChosenSet, setItemsChosenSet] = useState<ChosenItemDetail[]>([]);
@@ -2061,6 +2115,26 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
     } finally {
       setIsXanoSyncing(false);
     }
+  };
+
+  const handleAddCommunicationRow = async () => {
+    if (!journeyMapRecord) return;
+    setIsXanoSyncing(true);
+    setXanoError(null);
+    try {
+      await createCommunicationRow(journeyMapRecord.id);
+      await refreshCurrentJourneyMap(journeyMapRecord);
+    } catch (error) {
+      setXanoError(getErrorMessage(error, 'Unable to add the Communication row.'));
+    } finally {
+      setIsXanoSyncing(false);
+    }
+  };
+
+  const handleSaveCommunicationRules = async (journeyCellId: number, rules: CommRule[]) => {
+    if (!journeyMapRecord) return;
+    await saveCommunicationRules(journeyMapRecord.id, journeyCellId, rules as unknown as Array<Record<string, string>>);
+    await refreshCurrentJourneyMap(journeyMapRecord);
   };
 
   const handleChooseItems = (_lensId: string) => {
@@ -2563,14 +2637,15 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                       onClick={() => setIsChecklistOpen((v) => !v)}
                       title={mapReadiness.mapReasons.includes('NO_WORK_TYPE_NAME') ? 'Map is missing a title' : undefined}
                       className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                        mapReadiness.ready
+                        publishReady
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                           : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100'
                       }`}
                     >
-                      {mapReadiness.ready ? <CheckCircle2 className="w-3.5 h-3.5" /> : <CircleDashed className="w-3.5 h-3.5" />}
+                      {publishReady ? <CheckCircle2 className="w-3.5 h-3.5" /> : <CircleDashed className="w-3.5 h-3.5" />}
                       {mapReadiness.readyCount} of {mapReadiness.total} stages ready
                       {mapReadiness.mapReasons.includes('NO_WORK_TYPE_NAME') && <span className="text-amber-600">· untitled</span>}
+                      {communicationGate.blockers.length > 0 && <span className="text-rose-600">· rules to fix</span>}
                     </button>
                   )}
                   {mapKindInfo.kind === 'knowledge' && (
@@ -2609,6 +2684,15 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add Items Row
+                  </button>
+                  <button
+                    onClick={() => void handleAddCommunicationRow()}
+                    disabled={isXanoSyncing || Boolean(communicationLens)}
+                    title={communicationLens ? 'This map already has a Communication row' : 'Add the Communication row: who needs to know what, per stage'}
+                    className="inline-flex items-center gap-1.5 rounded border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-600 transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Communication Row
                   </button>
                   <button
                     onClick={() => selectedCell && void removeStage(selectedCell.stageId)}
@@ -2674,11 +2758,13 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                   {/* AUTH-1 (US-AUTH-1-06) shows the state; PUB-1 (US-PUB-1-02) does the publish. */}
                   {mapReadiness.total > 0 && (
                     <button
-                      disabled={!mapReadiness.ready || isPublishing || !journeyMapRecord?.id}
+                      disabled={!publishReady || isPublishing || !journeyMapRecord?.id}
                       onClick={() => void handlePublishVersion()}
                       title={
-                        mapReadiness.ready
+                        publishReady
                           ? publishNote(mapKindInfo.kind) ?? 'Freeze this map as a version'
+                          : mapReadiness.ready
+                          ? 'A Communication rule needs fixing first (see the checklist)'
                           : `${mapReadiness.total - mapReadiness.readyCount} stage${mapReadiness.total - mapReadiness.readyCount === 1 ? '' : 's'} not ready`
                       }
                       className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-[11px] font-semibold transition-colors border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-100 disabled:text-zinc-400"
@@ -2980,7 +3066,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                       {serverBlockers && serverBlockers.length > 0 && (
                         <div className="p-3 rounded border border-rose-200 bg-rose-50 space-y-1.5">
                           <div className="text-[11px] font-semibold text-rose-900">The server refused this publish</div>
-                          {serverBlockers.map((blocker, index) => (
+                          {serverBlockers.filter((blocker) => !(blocker.lens_key === 'communication' && communicationGate.blockers.length > 0)).map((blocker, index) => (
                             <div key={`${blocker.code}-${blocker.stage_key ?? 'map'}-${index}`} className="text-[11px] text-rose-700">
                               {blocker.stage_key ? `${blocker.stage_key}: ` : ''}
                               {blocker.message}
@@ -2997,6 +3083,42 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                               {w.message}
                             </div>
                           ))}
+                        </div>
+                      )}
+                      {/* COMM-1 story 03 - rule problems block Publish version; noisy stages only warn.
+                          Each one says which stage and opens that stage's Communication cell. */}
+                      {(communicationGate.blockers.length > 0 || communicationGate.warnings.length > 0) && (
+                        <div
+                          className={`p-3 rounded border space-y-1.5 ${communicationGate.blockers.length > 0 ? 'border-rose-200 bg-rose-50' : 'border-amber-200 bg-amber-50'}`}
+                          data-testid="communication-findings"
+                        >
+                          <div className="text-[11px] font-semibold text-zinc-800">Who needs to know</div>
+                          {[...communicationGate.blockers, ...communicationGate.warnings].map((finding, index) => {
+                            const stage = stages.find((st) => (st.key ?? st.id) === finding.stage_key);
+                            const cellId = finding.stage_key ? communicationGate.cellByStage.get(finding.stage_key) : undefined;
+                            const isBlocker = 'error_code' in finding;
+                            return (
+                              <div
+                                key={`${finding.code}-${finding.stage_key ?? 'map'}-${index}`}
+                                className={`text-[11px] flex items-start justify-between gap-2 ${isBlocker ? 'text-rose-700' : 'text-amber-800'}`}
+                              >
+                                <span>
+                                  {stage ? `${stage.label}: ` : ''}
+                                  {finding.message}
+                                  {(() => {
+                                    const ruleKey = 'rule_key' in finding ? finding.rule_key : null;
+                                    const rule = ruleKey ? communicationGate.ruleByKey.get(ruleKey) : undefined;
+                                    return rule ? <span className="block text-zinc-500">Rule: {describeRule(rule as CommRule)}</span> : null;
+                                  })()}
+                                </span>
+                                {cellId && (
+                                  <button type="button" className="shrink-0 underline" onClick={() => handleSelectCell(cellId)}>
+                                    Open
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                       {mapReadiness.mapReasons.length > 0 && (
@@ -3914,8 +4036,22 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                     />
                   )}
 
+                  {/* COMM-1 story 02 - the Communication cell editor replaces every generic panel for a
+                      cell on the Communication row. Rules are edited as a draft and saved through their
+                      own endpoint; the generic cell update refuses them (E-COMM-009). */}
+                  {selectedCellLens?.templateKey === 'communication-v1' && selectedCell && (
+                    <CommunicationCellEditor
+                      ref={communicationCellEditorRef}
+                      rules={
+                        (((selectedCell.actorFields as {rules?: CommRule[]} | null)?.rules ?? []) as CommRule[])
+                      }
+                      disabled={selectedCell.isLocked}
+                      onSave={(rules) => handleSaveCommunicationRules(selectedCell.journeyCellId as number, rules)}
+                    />
+                  )}
+
                   {/* Actor context — shown when the parent lens has an actor type */}
-                  {selectedCellLens?.templateKey !== 'items-v1' && (() => {
+                  {!isSystemRow(selectedCellLens?.templateKey) && (() => {
                     const cellLens = selectedCell ? lenses.find((l) => l.id === selectedCell.lensId) : null;
                     if (!cellLens?.actorType) return null;
                     return (
@@ -4171,7 +4307,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                       data there (everything lives in actor_fields), and typing
                       into it would contradict the epic's own goal statement
                       ("never touches a cell's task text"). */}
-                  {selectedCellLens?.templateKey !== 'items-v1' && (
+                  {!isSystemRow(selectedCellLens?.templateKey) && (
                   <div>
                     <label className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block mb-2">
                       {(() => {

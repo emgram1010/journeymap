@@ -49,8 +49,18 @@ function "orders/place_live" {
       value = ($origin|get:"fulfilment":"") ?? ""
     }
 
-    var $starts_on {
+    var $raw_starts_on {
       value = ($origin|get:"starts_on":"") ?? ""
+    }
+
+    var $raw_ends_on {
+      value = ($origin|get:"ends_on":"") ?? ""
+    }
+
+    // 2026-11-28 fix: a return / pickup order (e.g. "88-R") arrives with only an end date.
+    // Its work happens on that end date, so use it when the start date is empty.
+    var $starts_on {
+      value = (($raw_starts_on != "") ? $raw_starts_on : $raw_ends_on)
     }
 
     db.query work_item {
@@ -222,7 +232,7 @@ function "orders/place_live" {
         }
 
         var.update $detail {
-          value = "The order has no start date, so the job is in the backlog."
+          value = "The order has no start or end date, so the job is in the backlog."
         }
       }
 

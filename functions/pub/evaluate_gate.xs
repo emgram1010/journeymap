@@ -257,6 +257,63 @@ function "pub/evaluate_gate" {
       value = (($kind == "knowledge") ? $knowledge_ready_count : $readiness.ready_count)
     }
 
+    // ── COMM-1 story 03 - communication rules ─────────────────────────────────
+    // One check, communication/gate_findings, run on the rules this publish would FREEZE (the snapshot's
+    // communication block), so the gate and the version can never disagree. Its blockers join the gate
+    // failures for BOTH kinds of map (they are added after the knowledge allow-list above, on purpose: a
+    // knowledge map holding a Communication row must be refused). Its warnings never block. The one
+    // database fact it needs, how many Communication rows the map has, is read here; 0 when the caller
+    // passes no map id (older callers), which only skips the two row checks.
+    var $comm_row_count {
+      value = 0
+    }
+
+    conditional {
+      if ($input.journey_map_id != 0) {
+        db.query journey_lens {
+          where = $db.journey_lens.journey_map == $input.journey_map_id && $db.journey_lens.template_key == "communication-v1"
+          return = {type: "count"}
+        } as $comm_rows_found
+
+        var.update $comm_row_count {
+          value = $comm_rows_found
+        }
+      }
+    }
+
+    var $comm_rules_in {
+      value = $input.snapshot.communication ?? []
+    }
+
+    var $comm_stages_in {
+      value = $input.snapshot.stages ?? []
+    }
+
+    function.run "communication/gate_findings" {
+      input = {
+        stages                 : $comm_stages_in
+        rules                  : $comm_rules_in
+        communication_row_count: $comm_row_count
+        kind                   : $kind
+      }
+    } as $comm_findings
+
+    foreach ($comm_findings.blockers) {
+      each as $comm_blocker {
+        array.push $gate_failures {
+          value = $comm_blocker
+        }
+      }
+    }
+
+    foreach ($comm_findings.warnings) {
+      each as $comm_warning {
+        array.push $gate_warnings {
+          value = $comm_warning
+        }
+      }
+    }
+
     // A placeholder title is not a real name. Compared lower-cased and
     // trimmed so "  Untitled Journey Map " is caught too. An empty title
     // is already a NO_WORK_TYPE_NAME blocker from readiness, so it is not

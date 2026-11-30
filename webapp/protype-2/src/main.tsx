@@ -17,6 +17,8 @@ import {canManageTeam, hasModule, type ModuleKey} from './team/teamModel';
 import {useMyModules} from './team/useMyModules';
 import NoAccessPage from './team/NoAccessPage.tsx';
 import HealthPage from './health/HealthPage.tsx';
+import ChannelsPage from './communication/channels/ChannelsPage.tsx';
+import NoticesPage from './communication/NoticesPage.tsx';
 import {installGlobalErrorHandler} from './ops/globalErrorHandler';
 import './index.css';
 
@@ -186,6 +188,10 @@ createRoot(document.getElementById('root')!).render(
               URL is sent to the architectures list. */}
           <Route path="/team" element={<AccountAdminRoute><AppLayout><TeamPage /></AppLayout></AccountAdminRoute>} />
           <Route path="/approvals" element={<AccountAdminRoute><AppLayout><ApprovalsPage /></AppLayout></AccountAdminRoute>} />
+          {/* COMM-1 story 06 — Channels is admin-only (the endpoints refuse a non-admin on their own); Notices
+              is for any signed-in person and shows only what is addressed to them. */}
+          <Route path="/settings/channels" element={<AccountAdminRoute><AppLayout><ChannelsPage /></AppLayout></AccountAdminRoute>} />
+          <Route path="/notices" element={<ProtectedRoute><AppLayout><NoticesPage /></AppLayout></ProtectedRoute>} />
           <Route path="/health" element={<AdminRoute><AppLayout><HealthPage /></AppLayout></AdminRoute>} />
           {/* USR-2: where somebody with no grants lands. SIGNED-IN ONLY,
               gated on nothing else, and nothing may ever redirect away

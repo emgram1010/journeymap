@@ -1,0 +1,90 @@
+# US-COMM-1-11 — The maps: architecture, action, knowledge and support
+
+**Epic:** COMM-1 · **Size:** M · **Model:** Haiku 5.5 or Sonnet 5.5 · **Status:** 🟡 Drafts built and corrected (2026-11-30); the founder reads and publishes; the 382 to 383 link is a founder step
+**Depends on:** MAPKIND-1 (Action and Knowledge kinds). Content can be drafted any time; publish after story 09.
+**Read with:** `MAPS.md` (the list and the outline of each map).
+
+## Description
+
+Emgram's own features should be explained the way a customer's business is: in maps. This story
+builds the maps in `MAPS.md`, so that a new team member, a support person or an AI can learn how
+communication works, and what to do when it does not, from the mapping layer itself.
+
+## User story
+
+**As** a support person or an AI, **I want** the communication flow and the support steps as maps, **so that** I can follow them without asking an engineer.
+
+## Acceptance criteria
+
+```gherkin
+Scenario: the maps exist
+  Then M-1 to M-7 from MAPS.md exist as drafts under the Communication architecture
+  And each one's kind (Action or Knowledge) matches MAPS.md
+
+Scenario: the support map matches the playbook
+  Then M-6's stages are the seven steps of SUPPORT.md §2, in order
+  And the eleven reasons appear with the same codes and words
+
+Scenario: links
+  Then M-2 links to M-3 as its exception path
+  And M-1's stages link to the maps that detail them
+
+Scenario: a person signs off
+  When the founder has read each map
+  Then the founder presses Publish version on each; an AI never does
+
+Scenario: the AI follows the published map
+  Given M-6 is published
+  When an AI is asked "why didn't X get a message?"
+  Then it follows M-6's steps and uses comm_trace
+
+Scenario: map 298 (decision D-5)
+  Given the founder said yes
+  Then "Slack channels" sits under the Communication architecture and its Dispatch and Inventory cells say which topic goes there
+```
+
+## Counter-measures
+
+| Risk | Prevention |
+|---|---|
+| A map describes behaviour that was built differently | Publish after story 09; each stage's cell cites the story that built it |
+| `SUPPORT.md` and M-6 drift | T-COMM-09-6 covers the reason list; this story's test compares the stage list |
+| An AI publishes a map | The tools cannot; say so and wait for the person |
+| Moving 298 without a yes | D-5 must be answered first; until then, leave it and link to it |
+| Maps name Slack and break the "pipe" rule | Only M-8 (298) may name a channel; a check searches the others |
+| Drafts are mistaken for approved knowledge | The AI may only follow published Knowledge maps (MAPKIND-1) |
+
+## Governance
+
+No tables, errors or events. Map edits are recorded by the existing map history.
+
+## Tests
+
+| ID | Test |
+|---|---|
+| T-COMM-11-1 | All seven maps exist with the right kind and parent |
+| T-COMM-11-2 | M-6 stages = `SUPPORT.md` §2 steps; reasons = the eleven codes |
+| T-COMM-11-3 | No channel name in M-1 to M-7 |
+| T-COMM-11-4 | After publish: an AI answers a staged "why not?" by following M-6 |
+
+## Build notes and results (2026-11-30, Sonnet 5.5)
+
+All maps are in account 2, still **drafts**: nothing published (an AI never publishes).
+
+| Map | Kind (set through `map/set_kind`) | What changed |
+|---|---|---|
+| 381 Communication | Knowledge | Support stage says fourteen reasons and points to the Health page; the Slack mention removed (only 298 may name a channel) |
+| 382 Send and confirm | Action | Added a **System** row (owner of all six stages, 1 minute each, task and done-when from the stage goals); publish check now **ready** (6 of 6). Sent-stage text corrected: holding and retries wait for story 07 |
+| 383 Escalate | Action | Added a **System** row; publish check **ready** (4 of 4). "Every five minutes" corrected to every minute; "plan's admins" spelled out (owner and account admins) |
+| 384 Policies | Knowledge | Quiet hours and the hourly cap say plainly that the settings are saved today and applied once an outside pipe exists |
+| 385 How it works | Knowledge | Fourteen reasons; Slack mention removed |
+| 386 Support | Knowledge | Seven stages in SUPPORT.md order; reason cell lists **R-01 to R-14** with who fixes each; Send test described as arriving with story 07; `comm_trace` noted as not yet in the copilot's tool list |
+| 387 Handle a reply | Action (placeholder) | Unchanged; not for publishing |
+| 298 Slack channels | unchanged (kept as it was) | Moved under 381 (founder's D-5 yes). Dispatch cell now says topic "schedule" goes there; Inventory cell says topic "stock". Still a draft |
+
+**Tests:** T-COMM-11-1 (kinds and parent): checked live, 381 to 387 all under 381 with the kinds above. T-COMM-11-2: M-6 has the 7 steps in order; its reason cell holds R-01 to R-14 (read back after the edit). T-COMM-11-3: no channel name in 381 to 387 (read all seven). T-COMM-11-4 (an AI follows a published M-6): **not run**; needs M-6 published and `comm_trace` added to the copilot.
+
+**Not done, and why**
+- **Link 382 to 383 as the exception path:** the link tool needs both maps in one architecture; these maps hang under 381 by parent, not architecture (architecture 0), so the tool refuses. The founder can add the exception link on 382's "Acted or acknowledged" stage in the map editor, or we decide to give them an architecture. Not worked around.
+- **The founder reads and presses Publish version** on 381, 382, 383, 384, 385, 386 (387 stays a draft placeholder; 298 stays a draft until story 07).
+- Temporary helper functions were created and deleted.

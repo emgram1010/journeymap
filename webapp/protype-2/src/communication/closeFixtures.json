@@ -1,0 +1,42 @@
+{
+  "_comment": "COMM-1 story 08. Transcribed from the story's closing table independently of either implementation. ACTED: the record shows the action the rule asked for. CANCELLED: the event that caused the notice was undone. Acted wins when an event is both. Everything not listed closes nothing.",
+  "actions": ["resolve_block", "start_step", "decide_exception", "review", "acknowledge"],
+  "triggers": ["step.blocked", "step.completed", "step.skipped", "step.reopened", "step.not_started_by_due", "step.running_long", "exception.raised"],
+  "events": ["started", "completed", "blocked", "unblocked", "skipped", "reopened", "note"],
+  "acted": {
+    "resolve_block": ["unblocked", "completed", "skipped"],
+    "start_step": ["started", "completed", "skipped"],
+    "decide_exception": ["unblocked", "completed", "skipped"],
+    "review": [],
+    "acknowledge": []
+  },
+  "cancelled": {
+    "step.blocked": ["unblocked", "completed", "skipped"],
+    "step.completed": ["reopened"],
+    "step.skipped": ["reopened"],
+    "step.reopened": ["completed", "skipped"],
+    "step.not_started_by_due": ["started", "completed", "skipped"],
+    "step.running_long": ["completed", "skipped"],
+    "exception.raised": []
+  },
+  "escalation_cases": [
+    {"name": "level 0 -> plan admins", "level": 0, "admins": [10, 11], "fallback": 2, "told": [5], "expect": {"next_level": 1, "people": [10, 11], "nobody_acted": false}},
+    {"name": "admins already told are skipped", "level": 0, "admins": [10, 5], "fallback": 2, "told": [5], "expect": {"next_level": 1, "people": [10], "nobody_acted": false}},
+    {"name": "no admins left: straight to the fallback person (level 2)", "level": 0, "admins": [5], "fallback": 2, "told": [5], "expect": {"next_level": 2, "people": [2], "nobody_acted": false}},
+    {"name": "level 1 -> the fallback person", "level": 1, "admins": [10], "fallback": 2, "told": [5, 10], "expect": {"next_level": 2, "people": [2], "nobody_acted": false}},
+    {"name": "the fallback person is the original recipient: nobody acted", "level": 1, "admins": [10], "fallback": 5, "told": [5, 10], "expect": {"next_level": 1, "people": [], "nobody_acted": true}},
+    {"name": "no admins and the fallback is the original recipient: nobody acted at once", "level": 0, "admins": [], "fallback": 5, "told": [5], "expect": {"next_level": 0, "people": [], "nobody_acted": true}},
+    {"name": "level 2 passed: the top of the chain, nobody acted", "level": 2, "admins": [10], "fallback": 2, "told": [5, 10, 2], "expect": {"next_level": 2, "people": [], "nobody_acted": true}},
+    {"name": "no fallback set: nobody acted after the admins", "level": 1, "admins": [10], "fallback": 0, "told": [5, 10], "expect": {"next_level": 1, "people": [], "nobody_acted": true}},
+    {"name": "the same admin twice is told once", "level": 0, "admins": [10, 10, 11], "fallback": 2, "told": [5], "expect": {"next_level": 1, "people": [10, 11], "nobody_acted": false}}
+  ],
+  "ack_cases": [
+    {"name": "acknowledge rule: Got it closes it", "action": "acknowledge", "state": "open", "extended": false, "expect": "acknowledged"},
+    {"name": "review rule: Got it closes it", "action": "review", "state": "open", "extended": false, "expect": "acknowledged"},
+    {"name": "action rule: Got it extends the deadline once", "action": "resolve_block", "state": "open", "extended": false, "expect": "extended"},
+    {"name": "action rule pressed again: nothing changes", "action": "resolve_block", "state": "open", "extended": true, "expect": "no_change"},
+    {"name": "an escalated notice can still be seen", "action": "start_step", "state": "escalated", "extended": false, "expect": "extended"},
+    {"name": "already closed: refused", "action": "acknowledge", "state": "acted", "extended": false, "expect": "already_closed"},
+    {"name": "cancelled: refused", "action": "resolve_block", "state": "cancelled", "extended": false, "expect": "already_closed"}
+  ]
+}

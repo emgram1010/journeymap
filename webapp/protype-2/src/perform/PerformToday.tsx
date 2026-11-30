@@ -27,6 +27,9 @@ import OfflineBanner from './ui/OfflineBanner';
 import JobListSkeleton from './ui/JobListSkeleton';
 import PerformTabBar, {type PerformTab} from './ui/PerformTabBar';
 import PerformProfileScreen from './PerformProfileScreen';
+import NoticesList from '../communication/NoticesList';
+import {useNotices} from '../communication/useNotices';
+import {acknowledgeNotice} from '../communication/communicationApi';
 
 const EVENT_TYPE_FOR_ACTION: Record<PerformerAction, PerformEventType> = {
   start: 'started',
@@ -109,6 +112,26 @@ export default function PerformToday() {
   // to Profile and back to Today does not disturb `view` — leaving a job
   // open, checking the profile, and coming back lands where you left off.
   const [mainTab, setMainTab] = useState<PerformTab>('today');
+
+  // COMM-1 story 06 — my notices: the tab's badge and its list. The server returns only my own.
+  const notices = useNotices(false, mainTab, mainTab !== 'notices');
+  const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
+  const [ackBusyId, setAckBusyId] = useState<number | null>(null);
+  // COMM-1 story 08 — "Got it". A failure keeps the list as it was and says so.
+  const gotIt = useCallback(
+    async (id: number) => {
+      setAckBusyId(id);
+      try {
+        await acknowledgeNotice(id);
+        notices.reload();
+      } catch {
+        setNoticeBanner("We couldn't save that just now. Please try again.");
+      } finally {
+        setAckBusyId(null);
+      }
+    },
+    [notices],
+  );
 
   const load = useCallback(async (date: string | null = null) => {
     setPhase('loading');
@@ -341,6 +364,39 @@ export default function PerformToday() {
     setView({type: 'session', workItemId});
   }, []);
 
+  // COMM-1 story 06 — open the job a notice is about. A job that is not on this person's list today (closed,
+  // or planned for another day) cannot be opened here: say so plainly instead of showing an empty screen.
+  const openFromNotice = useCallback(
+    (workItemId: number) => {
+      if (sessions.some((s) => s.workItemId === workItemId)) {
+        setNoticeBanner(null);
+        setMainTab('today');
+        onOpenSession(workItemId);
+      } else {
+        setNoticeBanner("That job isn't on your list for this day. It may have closed, or be planned for another day.");
+      }
+    },
+    [sessions, onOpenSession],
+  );
+
+  // A link like /perform?job=<id> (from a notice) opens that job once Today has loaded.
+  const [linkedJobHandled, setLinkedJobHandled] = useState(false);
+  useEffect(() => {
+    if (linkedJobHandled || phase !== 'ready') return;
+    const raw = new URLSearchParams(window.location.search).get('job');
+    setLinkedJobHandled(true);
+    const id = Number(raw);
+    // The link has done its job: take ?job= out of the address so a remount does not open it again.
+    if (raw) window.history.replaceState(null, '', window.location.pathname);
+    if (raw && Number.isInteger(id) && id > 0) {
+      if (sessions.some((s) => s.workItemId === id)) onOpenSession(id);
+      else {
+        setNoticeBanner("That job isn't on your list for this day. It may have closed, or be planned for another day.");
+        setMainTab('notices');
+      }
+    }
+  }, [linkedJobHandled, phase, sessions, onOpenSession]);
+
   const onStartSession = useCallback(
     (workItemId: number) => {
       const session = sessions.find((s) => s.workItemId === workItemId);
@@ -364,7 +420,23 @@ export default function PerformToday() {
   // wrapper (and each a chance to forget it).
   let body: React.ReactNode;
 
-  if (mainTab === 'profile') {
+  if (mainTab === 'notices') {
+    // COMM-1 story 06 — independent of Today's load state: the list has its own fetch.
+    body = (
+      <div className="min-h-screen bg-zinc-50 pb-16">
+        <h1 className="border-b border-zinc-200 bg-white px-4 py-3 text-base font-semibold text-zinc-900">Notices</h1>
+        <NoticesList
+          items={notices.items}
+          loading={notices.loading}
+          error={notices.error}
+          banner={noticeBanner}
+          busyId={ackBusyId}
+          onOpen={(n) => openFromNotice(n.job_id)}
+          onAcknowledge={(n) => void gotIt(n.id)}
+        />
+      </div>
+    );
+  } else if (mainTab === 'profile') {
     // EXEC-1 (US-EXEC-1-09) — independent of `phase`: Profile needs no
     // fetch of its own, so it never waits on Today's load/error state.
     body = <PerformProfileScreen />;
@@ -479,7 +551,7 @@ export default function PerformToday() {
       {offline && <OfflineBanner />}
       {body}
       {/* EXEC-1 (US-EXEC-1-09) — stays visible on Today, Job and Step; each screen's own primary action bar already sits at `bottom-14` (not `bottom-0`) to clear this. */}
-      <PerformTabBar active={mainTab} onChange={setMainTab} />
+      <PerformTabBar active={mainTab} onChange={setMainTab} noticeCount={notices.count} />
     </>
   );
 }
