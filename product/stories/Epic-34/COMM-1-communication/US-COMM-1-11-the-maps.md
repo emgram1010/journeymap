@@ -99,3 +99,11 @@ Map 386 (Support) was published by the founder. Frontend build 14 is live (found
 - a call with no ticket: **Access Denied**.
 
 **NOT checked, and why:** a real copilot chat that FINDS and FOLLOWS map 386. A chat needs a signed-in user and a live model call, and the copilot is pinned to one business: map 386 sits under map 381 with **no architecture** (architecture 0), so a business-pinned copilot may not see it at all. That is the same cause as the 382 to 383 link problem. Decision needed from the founder: give the Communication maps an architecture (and then link 382 to 383 and let the copilot read 386), or accept the maps as reading material for people only for now.
+
+## Architecture made (2026-11-30, founder said yes)
+
+- New architecture **60 "Emgram-Communication"** (account 2, draft). Maps **381 to 387 and 298** were set to it (they had none; 298 was in architecture 31, "Blooming-Party-Rentals", and moved as decision D-5 said).
+- **Link added:** 382 "Acted or acknowledged" to 383 "Escalate: nobody acted" as an **exception** link (link id 51). It will count in 382's next published version only; 382 is still a draft.
+- **Left as they were:** 299, 300 and 301 (the Bookings posts) are still in architecture 31 although their parent 298 moved. They are timed reports, out of scope; they can follow when story 07 comes.
+- **Side effect to know:** the copilot is pinned to one business at a time, so it reads these maps only in a chat pinned to the "Emgram-Communication" business, not in a chat about Blooming. A support question asked inside Blooming still gets `comm_trace` but will not follow map 386. If the founder wants that, the support map would need to be copied into the Blooming business (a later decision).
+- Helper function deleted.
