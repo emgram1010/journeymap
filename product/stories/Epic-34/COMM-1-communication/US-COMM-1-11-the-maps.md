@@ -88,3 +88,14 @@ All maps are in account 2, still **drafts**: nothing published (an AI never publ
 - **Link 382 to 383 as the exception path:** the link tool needs both maps in one architecture; these maps hang under 381 by parent, not architecture (architecture 0), so the tool refuses. The founder can add the exception link on 382's "Acted or acknowledged" stage in the map editor, or we decide to give them an architecture. Not worked around.
 - **The founder reads and presses Publish version** on 381, 382, 383, 384, 385, 386 (387 stays a draft placeholder; 298 stays a draft until story 07).
 - Temporary helper functions were created and deleted.
+
+## T-COMM-11-4 partly run (2026-11-30)
+
+Map 386 (Support) was published by the founder. Frontend build 14 is live (founder uploaded).
+
+**What was checked, through the real gate with a run ticket minted for the account's copilot login (user 28), on a staged case (two trace lines on job 695, deleted after; the tickets were ended):**
+- the copilot asks `comm_trace` for person 30 on job 695 and gets the two lines newest first: **R-06** (no address on an outside pipe: who fixes it Admin, fix: add their address) and **R-02** (no rule: Map owner, publish a version). No message text, no address.
+- a plain member's ticket (user 32): **Access Denied**.
+- a call with no ticket: **Access Denied**.
+
+**NOT checked, and why:** a real copilot chat that FINDS and FOLLOWS map 386. A chat needs a signed-in user and a live model call, and the copilot is pinned to one business: map 386 sits under map 381 with **no architecture** (architecture 0), so a business-pinned copilot may not see it at all. That is the same cause as the 382 to 383 link problem. Decision needed from the founder: give the Communication maps an architecture (and then link 382 to 383 and let the copilot read 386), or accept the maps as reading material for people only for now.
