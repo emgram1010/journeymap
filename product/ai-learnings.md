@@ -310,6 +310,10 @@ ever used, delete the link itself first (`cmd /c rmdir <link>`), never the folde
 
 ## XanoScript traps found in COMM-1 (2026-11-29/30)
 
+- **Never name a variable `$auth`.** It is the reserved signed-in-user variable: `api.request ... as $auth` then
+  `$auth.response` throws "Access Denied" with no other detail, even in the Xano dashboard (COMM-1 story 07).
+- **Never run a function that reads a secret with `trace: true`.** The trace prints every variable value,
+  including a header built from `$env.X`.
 - **Claim before the side effect, not after.** A unique index only stops a duplicate ROW. If the outside call
   (a send) happens before the insert, two overlapping requests both send and only the second record fails.
   Insert the claim row first, then call out, then patch the result (COMM-1 story 09, Try again).
