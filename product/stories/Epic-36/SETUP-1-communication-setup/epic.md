@@ -1,7 +1,7 @@
 # SETUP-1 — Communication setup: a product home, a setup map, and an AI that sets it up with guardrails
 
 **Epic ID:** SETUP-1
-**Status:** 📝 Draft, not approved (written 2026-11-30). Decisions S-1 to S-5 wait for the founder.
+**Status:** 🟡 Approved 2026-11-30 (S-1 to S-5 as recommended). Not started.
 **Size:** L (seven MVP stories plus a final review)
 **Model:** Sonnet 5.5 by default · **Opus 5.5** for stories 03 (Add to Slack), 05 (AI drafts rules) and 06 (switch-on checklist), and a review after the epic.
 **Depends on:** COMM-1 (rules, topics, routes, Slack pipe, `comm_channel_secret`), TEAM-1 (teams), AIM-1 (AI members), PUB-1 (Publish version).
@@ -140,7 +140,7 @@ Scenario: one account only
 - **Events:** `setup.ai_changed_setting`, `comm.rule_proposed`, `comm.rule_proposal_approved`, `comm.rule_proposal_rejected`, `comm.slack_connected_oauth`, `product_account.map_moved`. Ids only, never keys or messages.
 - **Delete behaviour:** a proposal is kept after approve or reject (status), so support can see what the AI suggested.
 
-## 8. Decisions for the founder (before story 01)
+## 8. Decisions (approved by the founder 2026-11-30, all as recommended)
 
 | # | Question | Recommendation |
 |---|---|---|
