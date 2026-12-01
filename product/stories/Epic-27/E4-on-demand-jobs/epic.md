@@ -67,6 +67,7 @@ day, and never publishes one. The same order can arrive any number of times and 
 | `US-DEMAND-1-02-plan-vs-actual-shows-unplanned.md` | Reports split planned and unplanned |
 | `US-DEMAND-1-03-order-webhook.md` | The receiver, the routing rule, the forward and the retry |
 | `US-DEMAND-1-04-backup-polling.md` | The scheduled check for missed orders |
+| `US-DEMAND-1-05-planner-adds-to-live-day.md` | A planner adds a backlog job to the end of any person's live day (added 2026-11-30) |
 
 ## 7. Completion gate
 
