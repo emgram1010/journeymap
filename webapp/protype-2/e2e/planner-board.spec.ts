@@ -17,8 +17,11 @@
  * E2E-BOARD-1-01: drag a waiting card from Unscheduled onto an
  *   unpublished day column → the card leaves Unscheduled, the slot
  *   appears with its provenance.
- * E2E-BOARD-1-02: drop a card on a PUBLISHED day → the sentence shows,
- *   the card is still in Unscheduled, nothing was scheduled.
+ * E2E-BOARD-1-02 (changed by DEMAND-1 story 05, 2026-11-30): drop a card
+ *   on a PUBLISHED day → it is no longer refused; Planning asks "add to
+ *   the end of this live day?". The spec presses Cancel, so the card is
+ *   still in Unscheduled and nothing was added (adding is append-only
+ *   and would change real test data for every later run).
  *
  * AUTH: token injection, same as the sibling specs. Set E2E_AUTH_TOKEN
  * (or PERFORM_TEST_AUTH_TOKEN); the spec skips cleanly without one.
@@ -49,7 +52,7 @@ async function signIn(page: Page): Promise<boolean> {
   return true;
 }
 
-test('E2E-BOARD-1-01/02: drag a card onto a day; a published day refuses with a sentence', async ({page}) => {
+test('E2E-BOARD-1-01/02: drag a card onto a day; a published day asks to add it to the end', async ({page}) => {
   test.skip(!(await signIn(page)), 'No auth token — see file header.');
   const auth = {Authorization: `Bearer ${AUTH_TOKEN}`};
 
@@ -100,12 +103,12 @@ test('E2E-BOARD-1-01/02: drag a card onto a day; a published day refuses with a 
     page.locator('[id^="dayboard-task-"]').filter({hasText: title}).first(),
   ).toBeVisible();
 
-  // ── 02: a published day refuses and the card stays ───────────────────
+  // ── 02: a published day asks first; Cancel leaves everything as it was ─
   //
   // Only runs when the plan actually shows a published column today —
-  // publishing a day just to refuse a drop would freeze real test data
-  // for every later run. The refusal rule itself is unit-tested
-  // (UT-BOARD-1-06); this asserts the sentence reaches the screen.
+  // publishing a day just for this would freeze real test data for every
+  // later run. The routing rule is unit-tested (UT-DEMAND-05-1); this
+  // asserts the question reaches the screen and Cancel changes nothing.
   const publishedColumn = page.locator('#day-board-view').getByText('Published', {exact: true}).first();
   if ((await publishedColumn.count()) > 0 && (await jobGroup.getByTestId('unscheduled-card').count()) > 0) {
     const remaining = jobGroup.getByTestId('unscheduled-card').first();
@@ -116,7 +119,10 @@ test('E2E-BOARD-1-01/02: drag a card onto a day; a published day refuses with a 
     if ((await lockedCard.count()) > 0) {
       const countBefore = await jobGroup.getByTestId('unscheduled-card').count();
       await remaining.getByTestId('unscheduled-card-handle').dragTo(lockedCard);
-      await expect(page.locator('#action-error-toast')).toContainText(/published and frozen/);
+      const ask = page.getByTestId('live-add-confirm');
+      await expect(ask).toContainText(/to the end of .* live day/);
+      await ask.getByTestId('live-add-cancel').click();
+      await expect(ask).toHaveCount(0);
       await expect(jobGroup.getByTestId('unscheduled-card')).toHaveCount(countBefore);
     }
   }

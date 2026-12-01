@@ -47,20 +47,6 @@ export function waitingJobsCount(cards: readonly GroupableCard[]): number {
 }
 
 /**
- * The drop-intent rule (D-3): may a job card land on this day?
- * `undefined` timeline status means the (agent, day) has no day yet —
- * that is allowed, the day is created idempotently on drop. Only a
- * published day refuses, with the sentence the toast shows. The server
- * enforces the same rule again either way (E-SCHED-008).
- */
-export function jobCardDropRefusal(timelineStatus: string | undefined | null): string | null {
-  if (timelineStatus === 'published') {
-    return 'That day is published and frozen — reopen it before adding work.';
-  }
-  return null;
-}
-
-/**
  * The amber provenance line on a scheduled slot: which job it belongs
  * to and, when the slot is a CARD covering several steps (BLK-1), how
  * many. A plain task has none, and returns null rather than ''.

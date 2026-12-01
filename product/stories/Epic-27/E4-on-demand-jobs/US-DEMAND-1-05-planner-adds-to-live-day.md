@@ -158,4 +158,39 @@ Test on plan 146 with the backlog jobs above, or a fresh clone. Never on map 178
 
 ## Test Results
 
-_Not run yet._
+**Built 2026-11-30 / 12-01 (Opus 5.5). Status: ✅ built and verified live; the app is NOT deployed to hosting yet.**
+
+**What was built**
+- `POST timeline/{timeline_id}/live-add` (endpoint **747**, planner group): person only, Planner grant (group middleware), tenancy, archived check, then `planner_ops/add_job_to_live_day` with `origin: "planner"`. No rule copied.
+- `GET workspace/{workspace_id}/live-additions` (endpoint **748**): the plan's `live_day_addition` rows.
+- App: dropping a job on a **live** day, or choosing a live day in "Place…", now asks *"Add … to the end of X's live day? … Work already on the day won't move."* → Add / Cancel. The answer names the steps, minutes and new version, plus an over-hours warning (D-9). Slots added after live show a violet **added** mark on the day board.
+- `src/planner/liveAddModel.ts` (+ tests). The old client refusal `jobCardDropRefusal` ("published and frozen") was removed; its test UT-BOARD-1-06 was replaced by UT-DEMAND-05-1.
+
+**Differences from the story, and why**
+- **No new person-picker dialog.** The existing gestures already pick the person: drag onto their column, or "Place…" (who + day). Routing those to the add-only path was smaller and kept one way of placing work.
+- **No new error E-DEMAND-011.** A draft day takes work the normal way, so it never reaches this path from the app; the server's existing E-DEMAND-001 covers a direct call.
+- **No separate "targets" read.** The board already knows every day's state; the server re-checks anyway.
+- `add_job_to_live_day`'s description still lists only `orders/place_live` as a caller. Not edited live, to avoid touching a working function for a comment.
+- **Execution does not show the "added" mark yet.** The job does show in Execution at once; only the label is missing there.
+
+| Test | Result |
+|---|---|
+| UT-DEMAND-05-1 … 8 (+3b), `liveAddModel.test.ts` | Pass, 9 of 9 |
+| Full app unit suite | Pass, **1,620 of 1,620**; `tsc` clean |
+| HTTP: another account's day / plan | Pass: 404, nothing written |
+| HTTP: no sign-in | Pass: 401 |
+| HTTP: day id 0 | Pass: 400 |
+| HTTP: own plan with no additions | Pass: 200, empty list |
+| T-DEMAND-05-1: job 692 onto Jav's started day 302 (plan 146) | Pass: version 1 → 2, 1 step added at the end, the 8 done steps unchanged |
+| T-DEMAND-05-5: same job again | Pass: `already_live`, nothing written |
+| T-DEMAND-05-3: a second job (691) on the same day | Pass: version 3; day now 24 steps, 8 done, `jobs_added_after_live` 2 |
+| T-DEMAND-05-4: a draft day (291) | Pass: refused E-DEMAND-001, nothing written |
+| T-DEMAND-05-10: the additions read on real data | Pass: 3 rows (1 order, 2 planner) via a scratch copy of 748's queries; the scratch function was deleted |
+| Playwright `planner-board.spec.ts` (updated case 02: the question appears, Cancel changes nothing) | Pass. Case 02 only runs when the fresh plan shows a published day; it did not here, so the dialog itself was not driven in a browser |
+| Playwright `card-scheduling.spec.ts` | Pass (one flaky run failed on a network read in `readLinkedSteps`; it passed on rerun, with and without these changes) |
+| T-DEMAND-05-6 (two planners at once), 05-8 (performer / AI login), 05-9 | **Not run**. Same door and guards as D-11 and endpoint 685, whose parallel and AI tests passed |
+| `workflow_tests/1–12` | **Not run**: no tool can run a workflow test (CLAUDE.md). No existing function or table was changed |
+
+**Left on plan 146:** jobs 692 and 691 now sit at the end of Jav's 3 Dec live day (version 3). That is append-only and cannot be undone. A person can skip those steps in Execution.
+
+**Next:** rebuild and push the app to Xano hosting so the button is live. Add the "added" mark in Execution.

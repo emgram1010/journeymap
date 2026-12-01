@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {canRepublish, classifyUnscheduleTarget, groupCardsByJob, jobCardDropRefusal, jobSlotProvenance, cardSubtitle, initialBoardDay, localToday, workOutsidePlan, cellPreview, capacityFit, overloadMessage, formatFree, versionBadge, waitingJobsCount} from './boardModel';
+import {canRepublish, classifyUnscheduleTarget, groupCardsByJob, jobSlotProvenance, cardSubtitle, initialBoardDay, localToday, workOutsidePlan, cellPreview, capacityFit, overloadMessage, formatFree, versionBadge, waitingJobsCount} from './boardModel';
 
 const card = (workItemId: number, lensKey: string, jobTitle: string | null = `Job ${workItemId}`) => ({
   card_key: `${workItemId}::${lensKey}`,
@@ -44,17 +44,6 @@ test('UT-BOARD-1-04: grouping does not mutate the list it was given', () => {
 test('UT-BOARD-1-05: the header counts jobs, not cards', () => {
   assert.equal(waitingJobsCount([card(7, 'tech'), card(7, 'driver'), card(9, 'qa')]), 2);
   assert.equal(waitingJobsCount([]), 0);
-});
-
-// ── jobCardDropRefusal — the drop-intent rule, apart from the DOM ────
-
-test('UT-BOARD-1-06: a published day refuses with a sentence; a draft or missing day does not', () => {
-  assert.equal(
-    jobCardDropRefusal('published'),
-    'That day is published and frozen — reopen it before adding work.',
-  );
-  assert.equal(jobCardDropRefusal('draft'), null);
-  assert.equal(jobCardDropRefusal(undefined), null); // no day yet — it will be created
 });
 
 // ── canRepublish / versionBadge (REPUB-1) ─────────────────────────────

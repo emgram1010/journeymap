@@ -127,6 +127,8 @@ export interface Task {
    */
   jobStepCount?: number;
   workItemId?: string;
+  /** DEMAND-1 story 05 — this slot's job was added to its day after the day went live (unplanned work). */
+  addedAfterLive?: boolean;
 }
 
 export type SelectedEntity = 

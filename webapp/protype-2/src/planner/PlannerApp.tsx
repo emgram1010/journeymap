@@ -12,11 +12,13 @@ import {
   updateWorkspace,
   scheduleCard, unscheduleWorkTask, BacklogCard,
   listTimeWindows, type RawTimeWindow,
+  addJobToLiveDay, listLiveAdditions,
 } from './plannerApi';
 import { logEvent } from '../ops/logEvent';
 import { formatMinutes } from './varianceDisplay';
 import { adaptWorkspace, adaptBoard } from './plannerAdapter';
 import { markedOnDay, publishReviewNotice } from './reviewModel';
+import { jobDropAction, liveAddConfirmText, liveAddResultText, liveAdditionKeys, isAddedAfterLive, liveDayOverBy } from './liveAddModel';
 import { repeatedFromText, type RepeatedFrom, type RepeatedTo } from './repeatPeriodsModel';
 import { useAuth } from '../AuthContext';
 import { canManageTeam } from '../team/teamModel';
@@ -94,6 +96,8 @@ export default function PlannerApp() {
   const [dragJob, setDragJob] = useState<{workItemId: number; minutes: number} | null>(null);
   // PUX-4-02 — the one "are you sure?" before overloading someone.
   const [overloadAsk, setOverloadAsk] = useState<{message: string; resolve: (ok: boolean) => void} | null>(null);
+  // DEMAND-1 story 05 — "add to the end of this live day?" (one question, Add / Cancel).
+  const [liveAddAsk, setLiveAddAsk] = useState<{message: string; resolve: (ok: boolean) => void} | null>(null);
   // PUX-1-02 — the timeline ringed after "Where it's scheduled" jumps to it.
   const [highlightTimelineId, setHighlightTimelineId] = useState<string | null>(null);
   // BOARD-1 — the Jobs column refetches 559 whenever this changes; bumped
@@ -188,15 +192,21 @@ export default function PlannerApp() {
   const loadActiveBoard = useCallback((workspaceId: string, preserveView = false) => {
     setIsLoadingBoard(true);
     setLoadError(null);
-    return Promise.all([getBoard(Number(workspaceId)), listTimeWindows(Number(workspaceId))])
-      .then(([board, windowData]) => {
+    // DEMAND-1 story 05 — the "added after live" marks are a separate small read.
+    // If it fails the board still loads; only the marks are missing.
+    const additionsP = listLiveAdditions(Number(workspaceId)).catch(() => ({additions: []}));
+    return Promise.all([getBoard(Number(workspaceId)), listTimeWindows(Number(workspaceId)), additionsP])
+      .then(([board, windowData, additionData]) => {
         // BOARD-1: the board's linkedSteps are no longer kept here — the
         // slimmed Jobs modal stopped reading them, and each slot's own
         // job fields (jobTitle/workTaskId) already ride on the tasks.
         const { agents: a, timelines: tl, tasks: tk, settings: s } = adaptBoard(board);
         setAgents(a);
         setTimelines(tl);
-        setTasks(tk);
+        const addedKeys = liveAdditionKeys(additionData.additions ?? []);
+        setTasks(tk.map((t) =>
+          t.timelineId && isAddedAfterLive(addedKeys, t.timelineId, t.workItemId) ? {...t, addedAfterLive: true} : t,
+        ));
         setSettings(s);
         setWindowsByJob(indexWindowsByJob(windowData.windows));
 
@@ -1043,11 +1053,60 @@ export default function PlannerApp() {
     setOverloadAsk(null);
   };
 
+  // ── DEMAND-1 story 05 — a job onto a LIVE day: staple it to the bottom ──
+  //
+  // A published day can't be re-planned once work starts (E-LIVE-007), so a
+  // job dropped or placed on one is ADDED to the end instead (747 →
+  // planner_ops/add_job_to_live_day, the order inbox's door). One question
+  // first; the server re-checks every rule and its sentence is shown as is.
+  const answerLiveAdd = (ok: boolean) => {
+    liveAddAsk?.resolve(ok);
+    setLiveAddAsk(null);
+  };
+
+  const addJobToLiveDayFlow = async (workItemId: number, timeline: Timeline, jobTitle: string): Promise<boolean> => {
+    const agent = agentsInActiveWs.find(a => a.id === timeline.agentId);
+    const agentName = agent?.name ?? 'this person';
+    const isSelf = !!agent?.userId && signedInUser?.id != null && String(agent.userId) === String(signedInUser.id);
+    const ok = await new Promise<boolean>((resolve) =>
+      setLiveAddAsk({message: liveAddConfirmText({jobTitle, agentName, date: timeline.plannedDate, isSelf}), resolve}),
+    );
+    if (!ok) return false;
+    try {
+      const result = await addJobToLiveDay(Number(timeline.id), {work_item_id: workItemId});
+      const over = agent ? liveDayOverBy(result.day_total_minutes ?? 0, Math.round((agent.dailyCapacityHours ?? 0) * 60)) : 0;
+      showBoardNotice(
+        liveAddResultText(result, agentName, isSelf) +
+        (over > 0 ? ` The day is now over its hours by ${formatMinutes(over)}.` : ''),
+      );
+      bumpJobsColumn();
+      await refreshBoard();
+      return true;
+    } catch (err) {
+      // E-DEMAND-001/005/006/007/008, E-SCHED-008 already say what to do — shown as-is.
+      reportActionError(err);
+      void logEvent({
+        feature: 'DEMAND-1',
+        step: 'live_day_add',
+        outcome: 'failure',
+        severity: 'warn',
+        message: err instanceof Error ? err.message : String(err),
+        entityType: 'planner_timeline',
+        entityId: Number(timeline.id),
+      });
+      return false;
+    }
+  };
+
   const handleDropJobCard = (payload: {workItemId: number; lensKey: string}, timelineId: string) => {
     const minutes = dragJob?.workItemId === payload.workItemId ? dragJob.minutes : 0;
     setDragJob(null);
     if (refuseCopilotOffTimeline(timelineId)) return;
     const tl = timelines.find(t => t.id === timelineId);
+    if (tl && jobDropAction(tl.status) === 'add_to_live') {
+      void addJobToLiveDayFlow(payload.workItemId, tl, '');
+      return;
+    }
     void (async () => {
       if (tl && !(await confirmIfOverload(tl.agentId, tl.plannedDate, minutes))) return;
       await scheduleCardOnTimeline(payload.workItemId, payload.lensKey, timelineId);
@@ -1070,17 +1129,15 @@ export default function PlannerApp() {
   // The click path (US-02's "Place…"), with the card's own who/day picks.
   const handlePlaceJobCard = async (card: BacklogCard, agentId: string, day: string): Promise<boolean> => {
     if (refuseCopilotOff(agentId)) return false;
+    // DEMAND-1 story 05 — that person's day is already live: add to its end instead.
+    const liveTl = timelines.find(t => t.agentId === agentId && t.plannedDate === day && t.workspaceId === activeWorkspaceId);
+    if (liveTl && jobDropAction(liveTl.status) === 'add_to_live') {
+      return addJobToLiveDayFlow(card.work_item_id, liveTl, card.job_title ?? '');
+    }
     if (!(await confirmIfOverload(agentId, day, card.expected_minutes ?? 0))) return false;
     const timelineId = await handleEnsureTimeline(agentId, day);
     if (!timelineId) return false;
     return scheduleCardOnTimeline(card.work_item_id, card.lens_key, timelineId);
-  };
-
-  // The drop-intent rule said no before anything was sent (published day).
-  const handleJobCardDropRefused = (message: string) => {
-    setActionError(message);
-    setTimeout(() => setActionError(null), 6000);
-    void logEvent({feature: 'BOARD-1', step: 'card_drop', outcome: 'rejected', severity: 'info', message});
   };
 
   // US-03 — release a slot's whole card back to Unscheduled. The server
@@ -1629,7 +1686,6 @@ export default function PlannerApp() {
                 onTimelineTaskDragEnd={() => setIsDraggingTaskFromTimeline(false)}
                 onDropJobCard={handleDropJobCard}
                 onDropJobCardOnNewDay={handleDropJobCardOnNewDay}
-                onJobCardDropRefused={handleJobCardDropRefused}
                 onRequestUnscheduleJobSlot={handleRequestUnscheduleJobSlot}
                 onClearTaskReview={handleClearTaskReview}
                 onClearDayReview={handleClearDayReview}
@@ -1820,6 +1876,28 @@ export default function PlannerApp() {
               </button>
               <button type="button" data-testid="overload-place" onClick={() => answerOverload(true)} className="px-3 py-1.5 bg-neutral-900 text-white rounded-md text-xs font-semibold hover:bg-neutral-800">
                 Place anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DEMAND-1 story 05 — add a job to the end of a live day: one question, Add / Cancel. */}
+      {liveAddAsk && (
+        <div className="fixed inset-0 z-[60] bg-neutral-950/30 flex items-center justify-center p-4" onClick={() => answerLiveAdd(false)}>
+          <div
+            role="alertdialog"
+            data-testid="live-add-confirm"
+            className="bg-white rounded-lg shadow-xl border border-neutral-200 w-full max-w-sm p-5 flex flex-col gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-sm text-neutral-900">{liveAddAsk.message}</p>
+            <div className="flex justify-end gap-2">
+              <button type="button" data-testid="live-add-cancel" onClick={() => answerLiveAdd(false)} className="px-3 py-1.5 text-xs text-neutral-700 hover:text-neutral-900">
+                Cancel
+              </button>
+              <button type="button" data-testid="live-add-yes" onClick={() => answerLiveAdd(true)} className="px-3 py-1.5 bg-neutral-900 text-white rounded-md text-xs font-semibold hover:bg-neutral-800">
+                Add to end of day
               </button>
             </div>
           </div>

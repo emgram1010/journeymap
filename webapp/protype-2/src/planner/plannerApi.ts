@@ -789,6 +789,31 @@ export const scheduleCard = (body: {
   }>('/card/schedule', {method: 'POST', body});
 
 /**
+ * DEMAND-1 story 05 — add a backlog job to the END of a live day (747).
+ * The whole job goes after the last step; nothing already on the day moves.
+ * Refusals arrive as sentences with their code (E-DEMAND-001/005/006/007/008,
+ * E-SCHED-008) and are shown as they are.
+ */
+export const addJobToLiveDay = (timelineId: number, body: {work_item_id: number; correlation_id?: string}) =>
+  performRequest<{
+    status: 'added' | 'already_live';
+    timeline_id: number;
+    from_version: number;
+    version: number;
+    added_count: number;
+    added_minutes: number;
+    day_total_minutes: number;
+    item_count: number;
+  }>(`/timeline/${timelineId}/live-add`, {method: 'POST', body});
+
+/** DEMAND-1 story 05 — which jobs on this plan were added to a day after it went live (748). */
+export const listLiveAdditions = (workspaceId: number, signal?: AbortSignal) =>
+  performRequest<{additions: Array<{id: number; timeline_id: number; work_item_id: number; to_version: number; origin: string; created_at: number}>}>(
+    `/workspace/${workspaceId}/live-additions`,
+    {signal},
+  );
+
+/**
  * O4 — take a job step back off the schedule.
  *
  * The other half of scheduling, which shipped without one (the

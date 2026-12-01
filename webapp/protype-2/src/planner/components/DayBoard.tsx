@@ -21,7 +21,7 @@ import {
   Clock
 } from 'lucide-react';
 import { Agent, Timeline, Task, Workspace } from '../types';
-import { canRepublish, cardSubtitle, jobCardDropRefusal, versionBadge } from '../boardModel';
+import { canRepublish, cardSubtitle, versionBadge } from '../boardModel';
 import { markedOnDay, totalMarked } from '../reviewModel';
 import { isPlacementOutsideWindow, type TimeWindow } from '../timeWindowModel';
 import { CapacityHint } from './CapacityHint';
@@ -92,7 +92,6 @@ interface DayBoardProps {
   /** BOARD-1 — the same drop on an agent whose day doesn't exist yet (it is created). */
   onDropJobCardOnNewDay: (payload: {workItemId: number; lensKey: string}, agentId: string) => void;
   /** BOARD-1 — the drop-intent rule said no (published day); the sentence to surface. */
-  onJobCardDropRefused: (message: string) => void;
   /** QUE-1 (US-QUE-1-05/06) — open the "are you sure" before a job slot's
       whole card comes off this day. `jobTitle`/`dayLabel` are the words
       the confirmation names — never an id. */
@@ -144,7 +143,6 @@ export function DayBoard({
   onTimelineTaskDragEnd,
   onDropJobCard,
   onDropJobCardOnNewDay,
-  onJobCardDropRefused,
   onRequestUnscheduleJobSlot,
   onClearTaskReview,
   onClearDayReview,
@@ -287,13 +285,11 @@ export function DayBoard({
       if (!dataStr) return;
       const data = JSON.parse(dataStr);
 
-      // BOARD-1 (US-02) — a card from the Jobs column. A published day
-      // refuses WITH A SENTENCE (D-3): a drop that silently does nothing
-      // reads as a bug, and the server enforces the same rule again.
+      // BOARD-1 (US-02) — a card from the Jobs column. DEMAND-1 story 05:
+      // a LIVE day no longer refuses; PlannerApp asks whether to add the job
+      // to the end of it (jobDropAction). The server re-checks either way.
       if (data.type === 'job-card') {
-        const refusal = jobCardDropRefusal(targetTimeline.status);
-        if (refusal) onJobCardDropRefused(refusal);
-        else onDropJobCard({workItemId: data.workItemId, lensKey: data.lensKey}, targetTimeline.id);
+        onDropJobCard({workItemId: data.workItemId, lensKey: data.lensKey}, targetTimeline.id);
         return;
       }
 
@@ -938,6 +934,16 @@ export function DayBoard({
                                     className="text-[9px] font-semibold uppercase tracking-wide text-blue-700"
                                   >
                                     set
+                                  </span>
+                                )}
+                                {/* DEMAND-1 story 05 — this job was added after the day went live (unplanned). */}
+                                {task.addedAfterLive && (
+                                  <span
+                                    data-testid="dayboard-added-after-live"
+                                    title="Added after live: this job was put at the end of the day after it was published"
+                                    className="text-[9px] font-semibold uppercase tracking-wide text-violet-700"
+                                  >
+                                    added
                                   </span>
                                 )}
                                 {/* REPEAT-1 story 05 — copied from last time and not yet looked at. Click = reviewed. */}
