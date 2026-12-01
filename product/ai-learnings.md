@@ -334,3 +334,8 @@ ever used, delete the link itself first (`cmd /c rmdir <link>`), never the folde
   probe row). Indexes were kept.
 - **Parallel createAPI calls dropped the MCP connection** for 5 of 8 calls. Push one call at a time, and
   list before retrying a create.
+- **`util.get_raw_input` with `exclude_middleware = false` drops undeclared fields** in the journey-map group
+  (its module-access middleware passes on only DECLARED inputs). Endpoint 716 (Settings > Channels save) said
+  "Saved" for weeks while changing nothing; my own tests called the function directly, never over HTTP. Use
+  `exclude_middleware = true` whenever the body carries undeclared fields, and test saves over real HTTP.
+  (2026-12-01, test UT-COMM-RAW-1/2.)
