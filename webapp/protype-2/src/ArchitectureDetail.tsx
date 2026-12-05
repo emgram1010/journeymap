@@ -542,7 +542,11 @@ export default function ArchitectureDetail() {
     const prev = links.find((l) => l.id === linkId);
     setLinks((ls) => ls.filter((l) => l.id !== linkId));
     try { await deleteJourneyLink(linkId); }
-    catch { if (prev) setLinks((ls) => [prev, ...ls]); }
+    catch (err) {
+      // LINK-1 review: put the link back AND say why (e.g. E-LINK-003, an Items cell owns it).
+      if (prev) setLinks((ls) => [prev, ...ls]);
+      setError(friendlyError(err, "Unable to remove this link."));
+    }
   };
 
   const runArchitectureNotebookLMExport = async () => {

@@ -2,7 +2,7 @@
 // Thin wrapper over the existing get_map_state tool logic.
 // Returns stages, lenses, cells, fill status.
 tool get_map {
-  instructions = "Read the full current state of a journey map: stages, lenses, cells with content and status. Pass journey_map_id. Returns the complete map bundle plus a fill summary."
+  instructions = "Read the full current state of a journey map: stages, lenses, cells with content and status. Pass journey_map_id. Returns the complete map bundle plus a fill summary. Every cell has a links array: the other maps that branch off that cell (exception, anti_journey or sub_journey), each with link_id, link_type, label, target_map_id, target_map_title, target_map_status (the map's own status, or missing / not_visible) and managed (true when an Items cell owns the link). summary.links counts links by type. linked_from (top level) lists the maps that link TO this map from one of their cells, oldest first, at most 50: link_id, link_type, label, source_map_id, source_map_title, source_stage_key, source_stage_label, source_lens_key, source_lens_label, source_cell_id, source_missing, source_not_visible; linked_from_total is the real count and linked_from_truncated says whether the list was cut. It is empty when nothing links to the map. These are cell links only: a map's parent_map_id and a row's agent map are not links."
 
   input {
     int journey_map_id filters=min:1
@@ -71,6 +71,11 @@ tool get_map {
       }
     }
   
+    // LINK-1 (US-LINK-1-01): the links of every cell, from the ONE shared reader.
+    function.run "journey/map_links" {
+      input = {journey_map_id: $input.journey_map_id, include_incoming: true}
+    } as $map_links
+
     // Enrich cells
     var $cells {
       value = []
@@ -89,6 +94,14 @@ tool get_map {
         var $l_rec {
           value = $lens_index|get:($c.lens|to_text)
         }
+
+        var $cell_link_key {
+          value = "c:" ~ ($c.id|to_text)
+        }
+
+        var $cell_links {
+          value = ($map_links.by_cell|get:$cell_link_key:null) ?? []
+        }
       
         array.push $cells {
           value = {
@@ -100,6 +113,7 @@ tool get_map {
             content     : $c.content
             status      : $c.status
             is_locked   : $c.is_locked
+            links       : $cell_links
           }
         }
       
@@ -131,11 +145,15 @@ tool get_map {
     stages     : $stages
     lenses     : $lenses
     cells      : $cells
+    linked_from: $map_links.linked_from
+    linked_from_total: $map_links.linked_from_total
+    linked_from_truncated: $map_links.linked_from_truncated
     summary    : ```
       {
         total_cells : $total
         filled_cells: $filled
         empty_cells : $total - $filled
+        links       : $map_links.counts
       }
       ```
   }

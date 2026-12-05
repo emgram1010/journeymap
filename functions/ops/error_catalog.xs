@@ -920,6 +920,66 @@ function "ops/error_catalog" {
           severity     : "info"
           fix_hint     : "Nothing to fix on the job you're on. Ask a planner if the sent work was moved."
         }
+        |set:"E-LINK-001":{
+          code         : "E-LINK-001"
+          feature      : "LINK-1"
+          user_message : "That link was not found. Call get_map to see the links a map has."
+          what_happened: "A change or removal named a link that does not exist (or was already removed)."
+          likely_cause : "The link was removed earlier, or the id was guessed instead of read from get_map."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Read the map again (get_map or reload the page) and use a link id from there."
+        }
+        |set:"E-LINK-002":{
+          code         : "E-LINK-002"
+          feature      : "LINK-1"
+          user_message : "That link belongs to a map outside your account."
+          what_happened: "A change or removal named a link whose source map is in another account."
+          likely_cause : "A stale id, or a call made with the wrong account."
+          owner        : "user"
+          severity     : "warn"
+          fix_hint     : "Use a link from one of your own maps. If this keeps happening, quote the Reference to support."
+        }
+        |set:"E-LINK-003":{
+          code         : "E-LINK-003"
+          feature      : "LINK-1"
+          user_message : "An Items cell owns this link. Change the method in that Items cell instead."
+          what_happened: "A change or removal was refused because the link is a sub_journey on an Items cell, which rewrites its own links on every save."
+          likely_cause : "The link was made by an Items cell method, not by hand."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Open the Items cell and change its method; the link follows."
+        }
+        |set:"E-LINK-004":{
+          code         : "E-LINK-004"
+          feature      : "LINK-1"
+          user_message : "Nothing to change. Send a new label, a new link type, or both."
+          what_happened: "A link change sent neither a label nor a type."
+          likely_cause : "The call left out both fields."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Send a label, a link type, or both."
+        }
+        |set:"E-LINK-005":{
+          code         : "E-LINK-005"
+          feature      : "LINK-1"
+          user_message : "A link type must be exception, anti_journey or sub_journey."
+          what_happened: "A link change named a type that does not exist."
+          likely_cause : "A typo or an old type name."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Use exception, anti_journey or sub_journey."
+        }
+        |set:"E-LINK-006":{
+          code         : "E-LINK-006"
+          feature      : "LINK-1"
+          user_message : "This is an Items cell: its sub-journey links come from its methods and are rebuilt on every save. Add that map as a method in the Items cell instead, or use exception or anti_journey."
+          what_happened: "Creating a link was refused because it would be a sub_journey on an Items cell, which rebuilds its own sub_journey links from its methods on every save."
+          likely_cause : "An AI or a person tried to link an Items cell to a sub-process by hand."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Add the target map as a method in that Items cell, or choose exception or anti_journey."
+        }
     }
   }
 

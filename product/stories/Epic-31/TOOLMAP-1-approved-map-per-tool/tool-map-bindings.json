@@ -12,6 +12,8 @@
     "invoke_map": 371,
     "label_map": 370,
     "link_map": 370,
+    "update_link": 370,
+    "unlink_map": 370,
     "mutate_structure": 366,
     "plan_accept_map": 365,
     "plan_add_job": 365,

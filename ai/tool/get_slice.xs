@@ -24,6 +24,7 @@ tool get_slice {
       // primary_actor_lens: lens key of the stage-owning actor (null if not set).
     
       actor_type: the actor type of the lens (e.g. "handoff", "customer"); null for non-actor lenses.
+      links: on every cell, the other maps that branch off it (exception, anti_journey or sub_journey), each with link_id, link_type, label, target_map_id, target_map_title, target_map_status (the map's own status, or missing / not_visible) and managed (true when an Items cell owns the link). Empty array when none.
       actor_fields: the structured field object written via update_actor_cell_fields; null when not yet populated.
       Use actor_fields after writing with update_actor_cell_fields to verify the correct keys were saved.
     """
@@ -115,6 +116,11 @@ tool get_slice {
       }
     }
   
+    // LINK-1 (US-LINK-1-01): the links of every cell, from the ONE shared reader.
+    function.run "journey/map_links" {
+      input = {journey_map_id: $input.journey_map_id}
+    } as $map_links
+
     var $result {
       value = null
     }
@@ -142,6 +148,14 @@ tool get_slice {
           where = $db.journey_cell.journey_map == $input.journey_map_id && $db.journey_cell.stage == $stage.id && $db.journey_cell.lens == $lens.id
           return = {type: "single"}
         } as $cell
+
+        var $cell_link_key {
+          value = "c:" ~ ($cell.id|to_text)
+        }
+
+        var $cell_links {
+          value = ($map_links.by_cell|get:$cell_link_key:null) ?? []
+        }
       
         var.update $result {
           value = {
@@ -156,6 +170,7 @@ tool get_slice {
               status       : $cell.status
               is_locked    : $cell.is_locked
               change_source: $cell.change_source
+              links        : $cell_links
             }
           }
         }
@@ -192,6 +207,14 @@ tool get_slice {
             var $l_rec {
               value = $col_lens_map|get:($c.lens|to_text)
             }
+
+            var $cell_link_key {
+              value = "c:" ~ ($c.id|to_text)
+            }
+
+            var $cell_links {
+              value = ($map_links.by_cell|get:$cell_link_key:null) ?? []
+            }
           
             array.push $cells {
               value = {
@@ -203,6 +226,7 @@ tool get_slice {
                 status       : $c.status
                 is_locked    : $c.is_locked
                 change_source: $c.change_source
+                links        : $cell_links
               }
             }
           
@@ -273,6 +297,14 @@ tool get_slice {
             var $s_rec {
               value = $row_stage_map|get:($c.stage|to_text)
             }
+
+            var $cell_link_key {
+              value = "c:" ~ ($c.id|to_text)
+            }
+
+            var $cell_links {
+              value = ($map_links.by_cell|get:$cell_link_key:null) ?? []
+            }
           
             array.push $cells {
               value = {
@@ -284,6 +316,7 @@ tool get_slice {
                 status       : $c.status
                 is_locked    : $c.is_locked
                 change_source: $c.change_source
+                links        : $cell_links
               }
             }
           

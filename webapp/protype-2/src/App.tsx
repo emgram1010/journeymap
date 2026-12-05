@@ -71,6 +71,7 @@ import {
   listConversations,
   listJourneyMaps,
   createJourneyLink,
+  friendlyError,
   loadJourneyArchitectureBundle,
   listJourneyLinksForMap,
   listInboundLinksForMap,
@@ -1092,7 +1093,9 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
       setCellLinkError(
         msg.includes('already exists')
           ? 'This cell already links to that map.'
-          : 'Failed to create link. Please try again.',
+          : msg.includes('E-LINK-006')
+            ? friendlyError(err, 'This Items cell builds its sub-journey links from its methods. Add the map as a method instead.')
+            : 'Failed to create link. Please try again.',
       );
     } finally {
       setCellLinkCreating(false);

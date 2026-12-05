@@ -28,6 +28,8 @@ mcp_server journey_map {
     
       ## Map Linking (exception / sub-journey / anti-journey wiring)
       link_map          — create a directed cell→map link; always call get_map first to find source_cell_id
+      update_link       — rename a link or change its type (link_id from get_map); leave a field out to keep it
+      unlink_map        — remove one link (link_id from get_map); both maps stay. Links an Items cell owns are refused
     
       ## Stage Contract (goal + actor ownership per stage)
       update_stage_contract — set or clear stage_goal and primary_actor_lens on a stage; always call get_map first to find journey_stage_id and lens keys
@@ -131,6 +133,8 @@ mcp_server journey_map {
     {name: "batch_update"}
     {name: "compare_scenarios"}
     {name: "link_map"}
+    {name: "update_link"}
+    {name: "unlink_map"}
     {name: "update_stage_contract"}
     {name: "update_actor_identity"}
     {name: "calculate_leakage"}

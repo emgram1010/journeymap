@@ -41,6 +41,8 @@ function "aim/policy" {
         update_journey_settings: "draft_map"
         clone_scenario        : "draft_map"
         link_map              : "draft_map"
+        update_link           : "draft_map"
+        unlink_map            : "draft_map"
         tag_map               : "draft_map"
         untag_map             : "draft_map"
         plan_create           : "draft_plan"

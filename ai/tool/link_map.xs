@@ -2,7 +2,7 @@
 // Delegates to the journey_link table. Validates architecture, map membership, and cell ownership.
 // Uniqueness enforced: (source_cell, target_map) must not already exist.
 tool link_map {
-  instructions = "Create a directed link from a specific cell in one map to another map within the same Journey Architecture. Call get_map first to find the source_cell_id — match by stage_key + lens_key in the cells array. link_type: exception = something went wrong here and the target map handles recovery; anti_journey = actor did NOT follow expected path and target map handles the alternate; sub_journey = target map is a delegated sub-process invoked at this cell. Both maps must belong to the same architecture. One cell can only link to a given target map once — re-submitting the same pair returns an error. After link_map, call publish_map on the source map to include the link in the automation snapshot."
+  instructions = "Create a directed link from a specific cell in one map to another map within the same Journey Architecture. Call get_map first to find the source_cell_id — match by stage_key + lens_key in the cells array. link_type: exception = something went wrong here and the target map handles recovery; anti_journey = actor did NOT follow expected path and target map handles the alternate; sub_journey = target map is a delegated sub-process invoked at this cell. Both maps must belong to the same architecture. One cell can only link to a given target map once — re-submitting the same pair returns an error. The link changes the live map at once; a published version includes it only after a person presses Publish version (you never publish). To rename a link or change its type use update_link; to remove one use unlink_map. A sub_journey link from an Items-row cell is refused: add the map as a method in that Items cell instead."
 
   input {
     int journey_architecture_id filters=min:1
@@ -94,6 +94,19 @@ tool link_map {
       error = "Source cell does not belong to the source map"
     }
   
+    // LINK-1 review — an Items cell owns its sub_journey links (endpoint 605 rebuilds them on save): refuse creating one (E-LINK-006).
+    var $guard_user {
+      value = $cop1_gate.user_id ?? 0
+    }
+
+    var $guard_account {
+      value = ($source_map|get:"account_id":null) ?? 0
+    }
+
+    function.run "journey/link_create_guard" {
+      input = {source_cell_id: $input.source_cell_id, link_type: $input.link_type, source_map_id: $input.source_map_id, target_map_id: $input.target_map_id, account_id: $guard_account, user_id: $guard_user, via: "ai"}
+    } as $create_guard
+
     // 5 — Enforce uniqueness: (source_cell, target_map)
     db.query journey_link {
       where = ($db.journey_link.source_cell == $input.source_cell_id) && ($db.journey_link.target_map == $input.target_map_id)
@@ -106,7 +119,7 @@ tool link_map {
   
     precondition ($existing_link_count == 0) {
       error_type = "inputerror"
-      error = "A link from this cell to this target map already exists. Delete the existing link via API before creating a new one."
+      error = "A link from this cell to this target map already exists. Change it with update_link, or remove it with unlink_map, instead of creating a new one."
     }
   
     // 6 — Create the link (owner_user inherited from architecture)

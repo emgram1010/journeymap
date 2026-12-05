@@ -104,6 +104,15 @@ query "journey_architecture/{journey_architecture_id}/link" verb=POST {
       error = "source_cell does not belong to source_map"
     }
   
+    // LINK-1 review — an Items cell owns its sub_journey links (endpoint 605 rebuilds them on save): refuse creating one (E-LINK-006).
+    var $guard_account {
+      value = ($source_map|get:"account_id":null) ?? 0
+    }
+
+    function.run "journey/link_create_guard" {
+      input = {source_cell_id: $input.source_cell_id, link_type: $input.link_type, source_map_id: $input.source_map_id, target_map_id: $input.target_map_id, account_id: $guard_account, user_id: $auth.id, via: "app"}
+    } as $create_guard
+
     // Enforce uniqueness: check for existing link with same (source_cell, target_map)
     db.query journey_link {
       where = $db.journey_link.source_cell == $input.source_cell_id && $db.journey_link.target_map == $input.target_map_id

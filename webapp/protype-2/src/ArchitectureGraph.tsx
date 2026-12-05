@@ -19,6 +19,7 @@ import {Link2, X, Pencil, Trash2} from 'lucide-react';
 import {
   updateJourneyLink,
   deleteJourneyLink,
+  friendlyError,
   type XanoJourneyMap,
   type XanoJourneyLink,
   type JourneyLinkType,
@@ -80,6 +81,8 @@ export default function ArchitectureGraph({architectureId, maps, links, onLinksC
   const [editLabel, setEditLabel] = useState('');
   const [editType, setEditType] = useState<JourneyLinkType>('exception');
   const [saving, setSaving] = useState(false);
+  // LINK-1 review: a refused change (e.g. E-LINK-003, an Items cell owns the link) is shown, never swallowed.
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   const savedPositions = useMemo(() => loadPositions(architectureId), [architectureId]);
 
@@ -162,6 +165,7 @@ export default function ArchitectureGraph({architectureId, maps, links, onLinksC
     const link = links.find((l) => String(l.id) === edge.id);
     if (!link) return;
     const rect = (event.target as HTMLElement).closest('svg')?.getBoundingClientRect();
+    setLinkError(null);
     setEdgePopover({linkId: link.id, link, x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0)});
     setEditLabel(link.label ?? '');
     setEditType(link.link_type);
@@ -171,9 +175,12 @@ export default function ArchitectureGraph({architectureId, maps, links, onLinksC
     if (!edgePopover) return;
     setSaving(true);
     try {
-      const updated = await updateJourneyLink(edgePopover.linkId, {link_type: editType, label: editLabel.trim() || undefined});
+      // An empty label is sent as "" so clearing the field clears the label (LINK-1 story 03).
+      const updated = await updateJourneyLink(edgePopover.linkId, {link_type: editType, label: editLabel.trim()});
       onLinksChange(links.map((l) => (l.id === updated.id ? updated : l)));
       setEdgePopover(null);
+    } catch (err) {
+      setLinkError(friendlyError(err, "Could not save this link."));
     } finally {
       setSaving(false);
     }
@@ -186,6 +193,8 @@ export default function ArchitectureGraph({architectureId, maps, links, onLinksC
       await deleteJourneyLink(edgePopover.linkId);
       onLinksChange(links.filter((l) => l.id !== edgePopover.linkId));
       setEdgePopover(null);
+    } catch (err) {
+      setLinkError(friendlyError(err, "Could not remove this link."));
     } finally {
       setSaving(false);
     }
@@ -236,6 +245,9 @@ export default function ArchitectureGraph({architectureId, maps, links, onLinksC
             <input value={editLabel} onChange={(e) => setEditLabel(e.target.value)} placeholder="Label (optional)"
               className="w-full px-2 py-1.5 text-xs border border-zinc-200 rounded-lg focus:outline-none" />
           </div>
+          {linkError && (
+            <p role="alert" className="mb-2 text-xs text-rose-600">{linkError}</p>
+          )}
           <div className="flex gap-2">
             <button onClick={() => void handleSaveLink()} disabled={saving}
               className="flex-1 py-1.5 text-xs bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 disabled:opacity-60 flex items-center justify-center gap-1">
