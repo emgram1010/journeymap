@@ -1,6 +1,7 @@
 import type {ActorFields, ActorType, CellStatus, Lens, MatrixCell, Message, Stage, ToolTraceEntry} from './types';
 import type {SelectedCellContext} from './cellIdentifiers';
 import {CORRELATION_HEADER, newCorrelationId} from './ops/correlationId';
+import type {MapLinksAnswer} from './links/linkBadges';
 
 export type JourneyMapStatus = 'draft' | 'active' | 'archived';
 export type ConversationMode = 'interview' | 'chat';
@@ -2142,6 +2143,13 @@ export const deleteJourneyLink = (id: number): Promise<{deleted: boolean; id: nu
 
 export const listJourneyLinksForMap = (mapId: number): Promise<XanoJourneyLink[]> =>
   xanoRequest<XanoJourneyLink[]>(`/journey_link?source_map=${mapId}`);
+
+/**
+ * LINK-1 story 05 — every cell link of a map (with the target map's title and status, and whether an Items cell owns it)
+ * plus every map that links TO it. One call over journey/map_links, the same reader the AI's get_map uses.
+ */
+export const getMapLinks = (mapId: number): Promise<MapLinksAnswer> =>
+  xanoRequest<MapLinksAnswer>(`/journey_map/${mapId}/links`);
 
 export const listJourneyStagesForMap = async (mapId: number): Promise<XanoJourneyStage[]> => {
   const all = await xanoRequest<XanoJourneyStage[]>('/journey_stage');

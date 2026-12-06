@@ -1,6 +1,6 @@
 # US-LINK-1-05 — The app shows every link on the cell
 
-**Epic:** LINK-1 · **Size:** M · **Model:** Sonnet 5.5 · **Status:** 📋 Not started
+**Epic:** LINK-1 · **Size:** M · **Model:** Sonnet 5.5 · **Status:** ✅ Built (browser tests not run)
 **Depends on:** stories 01–03. **Read with:** `epic.md` §2 (the three app rows).
 
 ## Description
@@ -94,6 +94,24 @@ Scenario: read-only viewers
 | T-LINK-05-6 | UI: a refused rename keeps the typing |
 | T-LINK-05-7 | Whole `npm test` and existing Playwright specs green |
 
-## Test Results
+## Test Results (2026-12-06, Sonnet 5.5)
 
-*(empty until built)*
+**Built**
+- **Read endpoint (live, 749):** `GET journey_map/{id}/links`, the same shared reader (`journey/map_links`) the AI's get_map uses, so the app and the AI cannot disagree. Owner-scoped like the other map reads.
+- **Cells:** up to two badges (type icon + label, else target title, else "map #N"), long text cut with a tooltip, "+N more", clicking opens the target and does not start the cell editor. Archived targets are faded; broken ones are struck through and go nowhere. Every user value is escaped.
+- **Cell panel:** every link listed with Open, Edit (type, label, Save, Cancel, Remove). A refused save shows the server's message beside the kept typing. Remove asks first, naming both maps and saying neither is deleted (in-page dialog, no browser pop-up). Links an Items cell owns say "Set by a method in the Items cell" and have no edit or remove. A broken link can still be removed.
+- **Child map strip:** first parent shown, "+N more" opens a list of all parents; a parent that is gone or someone else's is shown plainly and is not clickable.
+- **Unpublished changes (L-2):** nothing to change. The version hash covers a link's stage, row, type and target, not its label, so a label-only rename does not raise "unpublished changes" while a type change or removal does. Read from `versionHash.ts`, not exercised in the browser.
+
+**Tests**
+- T-LINK-05-1 to 05-4: `links/linkBadges.test.ts`, 22 of 22.
+- T-LINK-05-7 (unit part): `npm test` 1677 of 1677 (was 1655, +22). `tsc --noEmit` clean.
+
+**Differences from the story**
+- No viewer mode exists in the app yet, so "viewers are read-only" is built into the rules (`panelLinkRules`) and unit-tested, but the app passes "can edit" as always true.
+- The new tests were written before the code but I did not run them red first.
+
+**Not tested**
+- T-LINK-05-5 and T-LINK-05-6 (Playwright: click a badge, rename, remove with confirm, refused rename keeps typing) are NOT written or run. The panel and strip have not been looked at in a browser.
+- Existing Playwright specs and `workflow_tests/1-12`: not re-run.
+- The frontend is not rebuilt or uploaded, so nothing here reaches users yet.

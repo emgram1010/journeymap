@@ -15,6 +15,7 @@ import {
 import {isSystemRow} from './communication/systemRow';
 import type {MatrixCell, Stage, Lens} from './types';
 import {doesPlannedWork} from './stageOwnerModel';
+import type {CellLink} from './links/linkBadges';
 
 type Props = {
   stages: Stage[];
@@ -29,6 +30,8 @@ type Props = {
   onEditStage: (stageId: string) => void;
   // Optional: map of xanoId → link info for breakpoint indicators
   linkedCells?: Map<number, CellLinkInfo>;
+  // LINK-1 story 05 — every link of a cell (cell xanoId → list), drawn as badges
+  cellLinks?: Map<number, CellLink[]>;
   // STAGE-1 (US-STAGE-1-06) — toggles a lens row's does_planned_work override
   onTogglePlannedWork?: (lensId: string) => void;
   // AUTH-1 (US-AUTH-1-04) — stage.key/id → ready, from computeMapReadiness.perStage
@@ -62,6 +65,7 @@ export default function JourneyMatrixTabulator({
   onEditLens,
   onEditStage,
   linkedCells,
+  cellLinks,
   onTogglePlannedWork,
   stageReadiness,
   onInsertStageAt,
@@ -85,6 +89,7 @@ export default function JourneyMatrixTabulator({
   const highlightFrameRef = useRef<number | null>(null);
   const cellMapRef = useRef<Map<string, MatrixCell>>(new Map());
   const linkedCellsRef = useRef<Map<number, CellLinkInfo> | undefined>(linkedCells);
+  const cellLinksRef = useRef<Map<number, CellLink[]> | undefined>(cellLinks);
   const selectedCellIdRef = useRef<string | null>(selectedCellId);
   const onSelectCellRef = useRef(onSelectCell);
   const onUpdateLensLabelRef = useRef(onUpdateLensLabel);
@@ -216,11 +221,12 @@ export default function JourneyMatrixTabulator({
 
   useEffect(() => {
     linkedCellsRef.current = linkedCells;
+    cellLinksRef.current = cellLinks;
     // Re-render table cells when link data changes
     if (tableRef.current) {
       tableRef.current.getRows().forEach((row) => row.reformat());
     }
-  }, [linkedCells]);
+  }, [linkedCells, cellLinks]);
 
   const syncSelectedCellClasses = useCallback((table: Tabulator) => {
     syncSelectedMatrixCellClasses(table as never, cellMapRef.current, selectedCellIdRef.current);
@@ -315,6 +321,16 @@ export default function JourneyMatrixTabulator({
         return;
       }
 
+      // LINK-1 story 05 — a link badge opens the target map and never starts editing the cell. A broken
+      // link has no target: the click is still swallowed so the cell editor does not open either.
+      const linkBadge = (event.target as Element).closest?.('.jm-link-badge') as HTMLElement | null;
+      if (linkBadge && container.contains(linkBadge)) {
+        event.stopPropagation();
+        const badgeTarget = linkBadge.dataset.linkTarget;
+        if (badgeTarget) navigate(`/maps/${badgeTarget}`);
+        return;
+      }
+
       // Breakpoint indicator click — navigate to the linked map
       const linkIndicator = (event.target as Element).closest?.('.jm-link-indicator') as HTMLElement | null;
       if (linkIndicator) {
@@ -398,6 +414,7 @@ export default function JourneyMatrixTabulator({
               meta,
               selectedCellId: selectedCellIdRef.current,
               linkedCells: linkedCellsRef.current,
+              cellLinks: cellLinksRef.current,
               actorType: rowData.lensActorType || undefined,
               templateKey: rowData.lensTemplateKey || undefined,
             });

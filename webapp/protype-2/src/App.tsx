@@ -75,6 +75,9 @@ import {
   loadJourneyArchitectureBundle,
   listJourneyLinksForMap,
   listInboundLinksForMap,
+  getMapLinks,
+  updateJourneyLink,
+  deleteJourneyLink,
   getJourneyCell,
   loadJourneyMapBundle,
   removeJourneyLens,
@@ -118,6 +121,7 @@ import {computeMapReadiness, computeKnowledgeReadiness, type ReadinessLensInput,
 import {KIND_CHOICES, KIND_LOCKED_MESSAGE, knowledgeStagesFromMap, normalizeKind, publishNote, type MapKind} from './mapkind/kindModel';
 import {LINK_TYPE_HELP, stageExceptionTargets, type LiveCellLink} from './exceptions/exceptionLinks';
 import type {CellLinkInfo} from './journeyMatrixTabulatorHelpers';
+import {buildCalledFrom, buildCellLinkMap, cellLinksFor, panelLinkRules, removeConfirmText, toBadge, type CellLink, type MapLinksAnswer} from './links/linkBadges';
 import {listItemTypes} from './catalog/catalogApi';
 import {listMethods} from './catalog/catalogApi';
 import type {ItemType, CatalogMethod} from './catalog/catalogTypes';
@@ -525,6 +529,17 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
   // EXC-1 (US-EXC-1-01) — every live link on this map (cellLinkMap keeps
   // only one per cell), for the stage-header "exception →" chip.
   const [liveCellLinks, setLiveCellLinks] = useState<LiveCellLink[]>([]);
+  // LINK-1 story 05 — every link of every cell (with target title/status and the Items-cell flag), and the maps that
+  // link TO this one, from the one shared reader. null = not loaded (the older single-marker data is the fallback).
+  const [mapLinks, setMapLinks] = useState<MapLinksAnswer | null>(null);
+  const linksMapIdRef = useRef<number | null>(null);
+  const [linkEditId, setLinkEditId] = useState<number | null>(null);
+  const [linkEditLabel, setLinkEditLabel] = useState('');
+  const [linkEditType, setLinkEditType] = useState<JourneyLinkType>('exception');
+  const [linkEditError, setLinkEditError] = useState<string | null>(null);
+  const [linkEditBusy, setLinkEditBusy] = useState(false);
+  const [pendingRemoveLink, setPendingRemoveLink] = useState<CellLink | null>(null);
+  const [calledFromOpen, setCalledFromOpen] = useState(false);
   // EXC-1 — the server's exception-link warnings, read when the checklist opens.
   const [exceptionWarnings, setExceptionWarnings] = useState<GateFailure[]>([]);
   // Cell-level link creation state
@@ -1042,17 +1057,77 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
   }, [selectedCellId]);
 
   // Load journey links for the current map to power breakpoint indicators in the matrix.
-  useEffect(() => {
-    if (!journeyMapRecord) { setCellLinkMap(new Map()); setLiveCellLinks([]); return; }
-    listJourneyLinksForMap(journeyMapRecord.id)
-      .then((links) => {
-        setCellLinkMap(
-          new Map(links.map((l) => [l.source_cell, {linkType: l.link_type as JourneyLinkType, targetMapId: l.target_map}])),
-        );
-        setLiveCellLinks(links.map((l) => ({sourceCellId: l.source_cell, linkType: l.link_type, targetMapId: l.target_map})));
-      })
-      .catch(() => { setCellLinkMap(new Map()); setLiveCellLinks([]); });
+  const reloadMapLinks = useCallback(async (): Promise<void> => {
+    const mapId = journeyMapRecord?.id;
+    linksMapIdRef.current = mapId ?? null;
+    if (!mapId) { setCellLinkMap(new Map()); setLiveCellLinks([]); setMapLinks(null); return; }
+    const [flat, full] = await Promise.allSettled([listJourneyLinksForMap(mapId), getMapLinks(mapId)]);
+    if (linksMapIdRef.current !== mapId) return; // the person moved to another map meanwhile
+    if (flat.status === 'fulfilled') {
+      const links = flat.value;
+      setCellLinkMap(
+        new Map(links.map((l) => [l.source_cell, {linkType: l.link_type as JourneyLinkType, targetMapId: l.target_map}])),
+      );
+      setLiveCellLinks(links.map((l) => ({sourceCellId: l.source_cell, linkType: l.link_type, targetMapId: l.target_map})));
+    } else {
+      setCellLinkMap(new Map());
+      setLiveCellLinks([]);
+    }
+    setMapLinks(full.status === 'fulfilled' ? full.value : null);
   }, [journeyMapRecord?.id]);
+
+  useEffect(() => {
+    setLinkEditId(null);
+    setLinkEditError(null);
+    setCalledFromOpen(false);
+    void reloadMapLinks();
+  }, [reloadMapLinks]);
+
+  const cellLinkBadges = useMemo(() => buildCellLinkMap(mapLinks), [mapLinks]);
+  const calledFrom = useMemo(() => buildCalledFrom(mapLinks?.linked_from ?? [], mapLinks?.linked_from_total ?? 0), [mapLinks]);
+  // The app has no read-only viewer mode today (maps load for their owner only), so every shown map is editable;
+  // the rule for a viewer is still in panelLinkRules and tested, ready for when a viewer role exists.
+  const canEditMapLinks = true;
+
+  const startLinkEdit = (l: CellLink) => {
+    setLinkEditId(l.link_id);
+    setLinkEditLabel(l.label ?? '');
+    setLinkEditType(l.link_type as JourneyLinkType);
+    setLinkEditError(null);
+  };
+
+  // A refused save keeps what the person typed and shows the server's own sentence next to it (nothing is reset).
+  const saveLinkEdit = async () => {
+    if (linkEditId == null) return;
+    setLinkEditBusy(true);
+    setLinkEditError(null);
+    try {
+      await updateJourneyLink(linkEditId, {link_type: linkEditType, label: linkEditLabel.trim()});
+      setLinkEditId(null);
+      await reloadMapLinks();
+    } catch (err) {
+      setLinkEditError(friendlyError(err, 'Could not save this link.'));
+    } finally {
+      setLinkEditBusy(false);
+    }
+  };
+
+  const confirmRemoveLink = async () => {
+    const l = pendingRemoveLink;
+    if (!l) return;
+    setLinkEditBusy(true);
+    try {
+      await deleteJourneyLink(l.link_id);
+      setPendingRemoveLink(null);
+      setLinkEditId(null);
+      await reloadMapLinks();
+    } catch (err) {
+      setPendingRemoveLink(null);
+      setLinkEditError(friendlyError(err, 'Could not remove this link.'));
+    } finally {
+      setLinkEditBusy(false);
+    }
+  };
 
   const handleCreateCellLink = async () => {
     if (!selectedCell?.xanoId || !journeyMapRecord || !architectureId || !cellLinkTargetId) return;
@@ -1085,6 +1160,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
       });
       setLiveCellLinks((prev) => [...prev, {sourceCellId: selectedCell.xanoId!, linkType: link.link_type, targetMapId: link.target_map}]);
       setCellLinkSuccess(true);
+      void reloadMapLinks();
       if (cellLinkTargetId === 'new') {
         navigate(`/maps/${targetMapId}?arch=${architectureId}`);
       }
@@ -2478,7 +2554,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
               : inboundContext.trigger_content)
           : null;
         return (
-          <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 flex items-center gap-3 z-10">
+          <div className="relative shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 flex items-center gap-3 z-10">
             <span className="text-sm shrink-0" title={LINK_TYPE_LABEL[inboundContext.link_type]}>{LINK_TYPE_ICON[inboundContext.link_type]}</span>
             <span className="text-[11px] font-semibold text-amber-700 shrink-0 uppercase tracking-wider">{LINK_TYPE_LABEL[inboundContext.link_type]}</span>
             <span className="text-zinc-300 shrink-0">·</span>
@@ -2496,9 +2572,31 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                 <span className="text-[11px] text-zinc-400 italic shrink-0">No content recorded at this cell</span>
               </>
             )}
+            {calledFrom.moreCount > 0 && (
+              <button type="button" data-testid="called-from-more" onClick={() => setCalledFromOpen((v) => !v)}
+                className="ml-auto shrink-0 text-[11px] font-medium text-amber-700 hover:text-amber-900">
+                +{calledFrom.moreCount} more
+              </button>
+            )}
+            {calledFromOpen && (
+              <ul data-testid="called-from-list" className="absolute right-4 top-full z-20 mt-1 w-80 max-h-64 overflow-auto rounded-md border border-amber-200 bg-white p-1 shadow-lg">
+                {calledFrom.all.map((c) => (
+                  <li key={c.linkId}>
+                    <button type="button" disabled={!c.openable} title={c.note || undefined}
+                      onClick={() => { setCalledFromOpen(false); navigate(`/maps/${c.mapId}?arch=${architectureId}`); }}
+                      className={`w-full text-left rounded px-2 py-1.5 text-xs ${c.openable ? 'hover:bg-amber-50 text-zinc-700' : 'text-zinc-400 cursor-default'}`}>
+                      <span className="font-semibold">{c.mapTitle}</span>{c.where && <span className="text-zinc-500"> · {c.where}</span>}
+                    </button>
+                  </li>
+                ))}
+                {calledFrom.moreCount + 1 > calledFrom.all.length && (
+                  <li className="px-2 py-1.5 text-[11px] text-zinc-500">…and {calledFrom.moreCount + 1 - calledFrom.all.length} more not listed</li>
+                )}
+              </ul>
+            )}
             <button
               onClick={() => navigate(`/maps/${inboundContext.parent_map_id}?arch=${architectureId}`)}
-              className="ml-auto shrink-0 text-[11px] font-medium text-amber-700 hover:text-amber-900 flex items-center gap-1 transition-colors"
+              className={`${calledFrom.moreCount > 0 ? "ml-3" : "ml-auto"} shrink-0 text-[11px] font-medium text-amber-700 hover:text-amber-900 flex items-center gap-1 transition-colors`}
             >
               View source <ArrowLeft className="w-3 h-3 rotate-180" />
             </button>
@@ -2803,6 +2901,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                     onUpdateLensLabel={updateLensLabel}
                     onUpdateStageLabel={updateStageLabel}
                     linkedCells={cellLinkMap}
+                    cellLinks={cellLinkBadges}
                     onEditLens={handleLensEditFromMatrix}
                     onEditStage={handleEditStageOpen}
                     onTogglePlannedWork={handleTogglePlannedWork}
@@ -4402,7 +4501,84 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
 
                     {/* The links this cell already has. The form below only ever
                         creates one, so without this a saved link looked unsaved. */}
-                    {(() => {
+                    {/* The links this cell already has. LINK-1 story 05: every link, with its label and the target's
+                        state, and rename / retype / remove right here. A link an Items cell owns is read-only. */}
+                    {mapLinks && (() => {
+                      const rows = selectedCell.xanoId != null ? cellLinksFor(mapLinks, selectedCell.xanoId) : [];
+                      if (rows.length === 0) return null;
+                      return (
+                        <ul className="space-y-1.5" data-testid="cell-existing-links">
+                          {rows.map((l) => {
+                            const rules = panelLinkRules(l, canEditMapLinks);
+                            const badge = toBadge(l);
+                            const editing = linkEditId === l.link_id;
+                            const targetName = l.target_map_title || `map #${l.target_map_id}`;
+                            return (
+                              <li key={l.link_id} data-testid="cell-link-row" className="rounded border border-zinc-200 bg-zinc-50">
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={!rules.canOpen}
+                                    onClick={() => navigate(`/maps/${l.target_map_id}?arch=${architectureId}`)}
+                                    title={badge.tooltip}
+                                    className={`flex-1 min-w-0 text-left text-xs px-2 py-1.5 truncate ${rules.canOpen ? 'hover:bg-zinc-100 text-zinc-700' : 'text-zinc-400 line-through cursor-default'}`}
+                                  >
+                                    <span className="font-semibold">{badge.icon} {l.label?.trim() ? l.label.trim() : targetName}</span>
+                                    {l.label?.trim() && <span className="text-zinc-500"> → {targetName}</span>}
+                                    {badge.state === 'archived' && <span className="ml-1 text-[10px] text-amber-700">(archived)</span>}
+                                    {badge.state === 'broken' && <span className="ml-1 text-[10px] text-rose-600">(broken link)</span>}
+                                  </button>
+                                  {rules.canEdit && !editing && (
+                                    <button type="button" data-testid="cell-link-edit" onClick={() => startLinkEdit(l)}
+                                      className="shrink-0 px-2 py-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-800">Edit</button>
+                                  )}
+                                  {rules.canRemove && !editing && badge.state === 'broken' && (
+                                    <button type="button" data-testid="cell-link-remove-broken" onClick={() => setPendingRemoveLink(l)}
+                                      className="shrink-0 px-2 py-1 text-[11px] font-medium text-rose-600 hover:text-rose-800">Remove</button>
+                                  )}
+                                </div>
+                                {rules.readOnlyReason && (
+                                  <p className="px-2 pb-1.5 text-[10px] text-zinc-500" data-testid="cell-link-readonly">{rules.readOnlyReason}</p>
+                                )}
+                                {editing && (
+                                  <div className="space-y-1.5 border-t border-zinc-200 px-2 py-2" data-testid="cell-link-editor">
+                                    <select
+                                      value={linkEditType}
+                                      onChange={(e) => setLinkEditType(e.target.value as JourneyLinkType)}
+                                      className="w-full px-2 py-1.5 text-xs border border-zinc-200 rounded-lg bg-white"
+                                    >
+                                      <option value="exception">Exception</option>
+                                      <option value="anti_journey">Anti-Journey</option>
+                                      <option value="sub_journey">Sub-Journey</option>
+                                    </select>
+                                    <input
+                                      value={linkEditLabel}
+                                      onChange={(e) => setLinkEditLabel(e.target.value)}
+                                      placeholder="Label (optional)"
+                                      data-testid="cell-link-label"
+                                      className="w-full px-2 py-1.5 text-xs border border-zinc-200 rounded-lg bg-white"
+                                    />
+                                    {linkEditError && (
+                                      <p role="alert" data-testid="cell-link-error" className="text-[11px] text-rose-600 bg-rose-50 border border-rose-200 rounded px-2 py-1">{linkEditError}</p>
+                                    )}
+                                    <div className="flex gap-1.5">
+                                      <button type="button" data-testid="cell-link-save" disabled={linkEditBusy} onClick={() => void saveLinkEdit()}
+                                        className="flex-1 py-1.5 text-xs bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 disabled:opacity-60">Save</button>
+                                      <button type="button" disabled={linkEditBusy} onClick={() => { setLinkEditId(null); setLinkEditError(null); }}
+                                        className="flex-1 py-1.5 text-xs bg-white text-zinc-600 border border-zinc-200 rounded-lg font-medium hover:bg-zinc-50">Cancel</button>
+                                      <button type="button" data-testid="cell-link-remove" disabled={linkEditBusy} onClick={() => setPendingRemoveLink(l)}
+                                        className="flex-1 py-1.5 text-xs bg-rose-50 text-rose-600 border border-rose-200 rounded-lg font-medium hover:bg-rose-100">Remove</button>
+                                    </div>
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      );
+                    })()}
+                    {/* Fallback while the fuller link data has not loaded: the older single-line list. */}
+                    {!mapLinks && (() => {
                       const existing = liveCellLinks.filter((l) => selectedCell.xanoId != null && l.sourceCellId === selectedCell.xanoId);
                       if (existing.length === 0) return null;
                       const LABELS: Record<string, string> = {exception: 'Exception', anti_journey: 'Anti-Journey', sub_journey: 'Sub-Journey'};
@@ -4550,6 +4726,20 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
               >
                 Remove row
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* LINK-1 story 05 — remove a link: names both maps and says neither is deleted (in-page, never window.confirm). */}
+      {pendingRemoveLink && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" data-testid="remove-link-confirm">
+          <div className="w-full max-w-sm rounded-lg bg-white p-5 shadow-xl">
+            <h3 className="text-sm font-semibold text-zinc-900">Remove this link?</h3>
+            <p className="mt-2 text-sm text-zinc-600">{removeConfirmText(journeyMapRecord?.title ?? `Map ${journeyMapRecord?.id ?? ''}`, pendingRemoveLink.target_map_title || `map #${pendingRemoveLink.target_map_id}`)}</p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setPendingRemoveLink(null)} className="rounded-md px-3 py-1.5 text-sm font-medium text-zinc-600 hover:bg-zinc-100">Cancel</button>
+              <button type="button" data-testid="remove-link-confirm-yes" disabled={linkEditBusy} onClick={() => void confirmRemoveLink()} className="rounded-md bg-rose-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-700 disabled:opacity-60">Remove link</button>
             </div>
           </div>
         </div>

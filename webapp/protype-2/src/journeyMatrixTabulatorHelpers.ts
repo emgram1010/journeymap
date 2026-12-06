@@ -2,6 +2,7 @@ import type {MatrixCell, Stage, MetricsActorFields, CustomerActorFields, Interna
 import {parseMetricValue, calcStageHealth} from './types';
 import {METRICS_THRESHOLDS, getMetricColor} from './constants';
 import {seamTitle} from './matrixOrder';
+import {badgesHtml, type CellLink} from './links/linkBadges';
 
 /**
  * ORD-1 (US-ORD-1-05) — where an item sits, so its header can draw the
@@ -391,6 +392,7 @@ export const formatMatrixCellMarkup = ({
   meta,
   selectedCellId,
   linkedCells,
+  cellLinks,
   actorType,
   templateKey,
 }: {
@@ -398,6 +400,8 @@ export const formatMatrixCellMarkup = ({
   meta?: MatrixCell;
   selectedCellId: string | null;
   linkedCells?: Map<number, CellLinkInfo>;
+  /** LINK-1 story 05 — every link of a cell (cell id -> list). When a cell has links here they show as badges and the single marker is not drawn. */
+  cellLinks?: Map<number, CellLink[]>;
   actorType?: string;
   /** ITEM-1 — "items-v1" renders the compact scaling summary instead of actor content. */
   templateKey?: string;
@@ -412,7 +416,11 @@ export const formatMatrixCellMarkup = ({
 
   // Breakpoint indicator
   let linkIndicator = '';
-  if (meta?.xanoId && linkedCells?.has(meta.xanoId)) {
+  const cellBadgeLinks = meta?.xanoId ? cellLinks?.get(meta.xanoId) : undefined;
+  if (meta?.xanoId && cellBadgeLinks && cellBadgeLinks.length > 0) {
+    // LINK-1 story 05 — one badge per link (two at most, then "+N more"); labels and titles are escaped inside.
+    linkIndicator = badgesHtml(cellBadgeLinks, escapeHtml, meta.xanoId);
+  } else if (meta?.xanoId && linkedCells?.has(meta.xanoId)) {
     const info = linkedCells.get(meta.xanoId)!;
     const icon = LINK_TYPE_ICON[info.linkType] ?? '→';
     linkIndicator = `<span class="jm-link-indicator" data-link-target="${info.targetMapId}" title="View linked map →" style="position:absolute;bottom:4px;right:20px;font-size:11px;cursor:pointer;opacity:0.7;line-height:1">${icon}</span>`;
