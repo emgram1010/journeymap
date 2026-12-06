@@ -1,6 +1,6 @@
 # US-LINK-1-06 — Deletes leave nothing dangling
 
-**Epic:** LINK-1 · **Size:** M · **Model:** **Opus 5.5** · **Status:** ✅ Built (unique index pending founder's yes)
+**Epic:** LINK-1 · **Size:** M · **Model:** **Opus 5.5** · **Status:** ✅ Built
 **Depends on:** stories 01–03; decision L-1. **Read with:** `epic.md` §3 (G-5, G-6), `functions/journey/delete_map_cascade.xs`, `assert_map_unused.xs`.
 
 **Why Opus:** this story changes delete paths, a rule two callers share, and a check that protects work in flight.
@@ -127,13 +127,13 @@ Recommend an **Opus review pass** before story 07.
 
 **Differences from the story**
 - **There is no single-cell delete endpoint live.** The local file `37_journey_cell_journey_cell_id_DELETE.xs` is stale (group 4 has no journey_cell DELETE), so it was left unchanged. Cells are only removed through stage, row, map and de-dupe, all covered.
-- **The unique index on journey_link (source_cell, target_map) is NOT added.** It is "ask first, clone first". Story 00 found no duplicates, so it can be built. Until it is, T-LINK-06-7 (two creates at once) is not protected.
+- **Unique index on journey_link (source_cell, target_map): added 2026-12-06 with the founder's yes** (index 989a309a, rollback = drop it). Live check: a second insert of an existing pair was refused ("Duplicate record detected"), and the pair still has one row. A refused race reaches the person as that generic message, not a friendly "already linked"; endpoints 71 and link_map still pre-check, so it only shows in a true race.
 - Old orphans: none exist today, so the one-time cleanup has nothing to remove and was not run for real.
 - The live `ops/audit_integrity` description is now doubled (its file has both a header comment and a `description` line, the known CLAUDE.md pattern). Harmless.
 
 **Not tested**
 - E-DEL-003 as the refusal reason end to end: no map on live data has a published inbound link without also having jobs or a plan. The rule's order is plain in code; the detection itself was proven on map 224.
-- The de-dupe move live (it deletes cells across accounts; not run). The delete confirm note in the browser. T-LINK-06-7 (needs the index). `workflow_tests` and Playwright not re-run.
+- The de-dupe move live (it deletes cells across accounts; not run). The delete confirm note in the browser. `workflow_tests` and Playwright not re-run.
 - The frontend is not rebuilt or uploaded.
 
 **Recommend** an Opus review pass before story 07 (as the story says).
