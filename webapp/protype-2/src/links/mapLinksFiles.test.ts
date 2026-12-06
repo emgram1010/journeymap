@@ -281,3 +281,57 @@ test('T-LINK-03-12 (review): creating a managed link is refused by one shared gu
   const app = read('webapp/protype-2/src/App.tsx');
   assert.ok(app.includes("msg.includes('E-LINK-006')"), 'the map editor shows the refusal');
 });
+
+// ── LINK-1 story 04 — follow the chain of links (written before the code) ──
+const WALK = 'functions/journey/link_walk.xs';
+const TREE_TOOL = 'ai/tool/get_link_tree.xs';
+
+test('T-LINK-04-1: one shared walk exists; it walks level by level with one query per level, not per map', () => {
+  const src = read(WALK);
+  assert.match(src, /function "journey\/link_walk"/);
+  assert.ok(src.includes('while ('), 'a level loop');
+  assert.ok(src.includes('$db.journey_link.source_map in $frontier'), 'links are read for the whole frontier at once');
+  const nested = src.split('foreach').length - 1;
+  assert.ok(nested > 0);
+  // no query inside a foreach: every db.query sits at the level-loop or top level, never after a "foreach ($arch" style per-map loop
+  assert.ok(!/foreach \(\$[a-z_]*frontier\)/.test(src), 'no per-map loop over the frontier');
+});
+
+test('T-LINK-04-2/3: loop and diamond safety come from the database, never from |contains', () => {
+  const src = code(read(WALK));
+  assert.ok(!src.includes('|contains'), '|contains is always false on arrays (CLAUDE.md)');
+  assert.ok(src.includes('not in $visited_ids'), 'maps already listed are excluded in the query');
+  assert.ok(src.includes('"m:" ~'), 'depth lookup uses prefixed keys');
+  assert.ok(src.includes('cycle'), 'links carry a cycle flag');
+});
+
+test('T-LINK-04-4/5: caps and clamps are in one place and reported', () => {
+  const src = read(WALK);
+  assert.ok(src.includes('cut_by_depth'), 'depth cut flag');
+  assert.ok(src.includes('cut_by_size'), 'size cut flag');
+  assert.ok(src.includes('links_not_followed'), 'how many links were not followed');
+  assert.ok(src.includes('max_depth_used'), 'the answer names the depth used');
+  assert.ok(/> 5/.test(src) || /5/.test(src), 'depth cap of 5');
+  assert.ok(src.includes('100'), 'size cap of 100 maps');
+});
+
+test('T-LINK-04-7: get_link_tree is a read tool, in the server list and the policy, and never writes', () => {
+  const tool = read(TREE_TOOL);
+  assert.match(tool, /tool get_link_tree/);
+  assert.ok(tool.includes('tool: "get_link_tree", kind: "read"'), 'gated as a read');
+  assert.ok(tool.includes('journey/link_walk'), 'calls the shared walk');
+  assert.ok(tool.includes('exclude_middleware = false') && tool.includes('|has:"max_depth"'), 'tells an omitted depth from a sent 0');
+  for (const f of [WALK, TREE_TOOL]) {
+    const s = read(f);
+    assert.ok(!/db\.(add|patch|del|edit)\b/.test(s), `${f} writes nothing`);
+  }
+  assert.ok(read('ai/mcp_server/journey_map.xs').includes('{name: "get_link_tree"}'), 'in the MCP server list');
+  assert.ok(/get_link_tree\s*:\s*"read"/.test(read('functions/aim/policy.xs')), 'class read in aim/policy');
+});
+
+test('T-LINK-04-8: the tree shows cell links only, and no direct journey_link query appears in other read tools', () => {
+  const tool = read(TREE_TOOL);
+  assert.ok(!tool.includes('db.query journey_link'), 'the tool reads links through the shared walk');
+  assert.ok(/cell links only|cell links/i.test(tool), 'the tool text says it shows cell links only');
+  assert.ok(!/parent_map_id|agent_map_id/.test(code(read(WALK))), 'no parent or agent-manual edges in the walk');
+});

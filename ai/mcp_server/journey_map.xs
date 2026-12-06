@@ -14,6 +14,7 @@ mcp_server journey_map {
       get_map           — full map state (stages, lenses, cells, fill summary)
       get_slice         — targeted read of a single stage column, lens row, or individual cell
       get_gaps          — find all empty cells; ranked by density to drive interview targeting
+      get_link_tree     — everything linked under a map (exceptions, sub-journeys, and theirs), flat, up to 5 levels; cell links only
       list_maps         — browse maps; filter by architecture_id, intent, status, map_level
       search_maps       — natural language search across published maps (ai_summary + tags); filter by map_level
       list_tags         — the tags that exist, with how many maps carry each; list_maps takes tag, parent_map_id and top_level_only filters
@@ -125,6 +126,7 @@ mcp_server journey_map {
     {name: "get_map"}
     {name: "get_slice"}
     {name: "get_gaps"}
+    {name: "get_link_tree"}
     {name: "search_maps"}
     {name: "update_journey_settings"}
     {name: "list_scenarios"}

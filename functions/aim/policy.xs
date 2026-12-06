@@ -13,6 +13,7 @@ function "aim/policy" {
         get_map_state         : "read"
         get_slice             : "read"
         get_gaps              : "read"
+        get_link_tree         : "read"
         get_stage_detail      : "read"
         search_cells          : "read"
         list_scenarios        : "read"

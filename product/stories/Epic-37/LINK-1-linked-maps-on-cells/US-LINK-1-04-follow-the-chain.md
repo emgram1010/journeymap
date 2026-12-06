@@ -1,6 +1,6 @@
 # US-LINK-1-04 — Follow the chain of links
 
-**Epic:** LINK-1 · **Size:** S · **Model:** Sonnet 5.5 · **Status:** 📋 Not started
+**Epic:** LINK-1 · **Size:** S · **Model:** Sonnet 5.5 · **Status:** ✅ Built and live on Xano (2026-12-06)
 **Depends on:** story 01; decision L-3. **Read with:** `epic.md` §2 (endpoint 76).
 
 ## Description
@@ -91,6 +91,29 @@ Scenario: read-only
 | T-LINK-04-6 | Endpoint 76 answer identical before and after |
 | T-LINK-04-7 | Tool present in all four files and `aim/policy` as read |
 
-## Test Results
+## Build notes and Test Results (2026-12-06, Sonnet 5.5)
 
-*(empty until built)*
+- **Function (live, id 670):** `journey/link_walk`. Walks level by level: one query for all links starting in the current level, one for the maps they reach that are not listed yet. "Already listed" is decided by the database (`not in $visited_ids`), never by `|contains`. Depth 1 to 5 and 100 maps are caps in this one function.
+- **Tool (live):** `get_link_tree` (read; gated as read; default depth 3; an omitted depth is told from a sent 0 through the raw body). Added to the MCP server list and to `aim/policy` as read.
+- **Answer:** flat. `maps[]` (map_id, title, status, depth) and `links[]` (link_id, link_type, label, source_map_id, source_stage_key and label, source_cell_id, target_map_id, target_listed, cycle, shared_target), plus cut_by_depth, cut_by_size, links_not_followed, max_depth_used, max_depth_clamped.
+- **Tests:** `links/mapLinksFiles.test.ts` 35 of 35 (5 new, run red first: 5 failed, then green).
+- **Live, on real rows (architecture 46, maps 227 to 234):**
+  - Chain and diamond: root 229 gives maps 229 (0), 230 (1), 228 (2), 231 (2); map 228 is listed once and both links into it are listed.
+  - Loop: a temporary link 231 to 229 came back with `cycle: true`; the root was not walked again and the call ended.
+  - Depth cut: max_depth 1 lists 229 and 230, `cut_by_depth: true`, 2 links not followed.
+  - Clamp: max_depth 9 is used as 5 and 0 as 1, and the answer says so.
+  - Size cut: with the cap lowered to 3, three maps, `cut_by_size: true`, and the link to the cut map has `target_listed: false`.
+  - A map with no links (234): one map, empty links. An unknown map: Not Found.
+  - Read-only: the temporary link and the scratch function are deleted; architecture 46 is back to its 11 links.
+
+**Differences from the story**
+
+- **Endpoint 76 was NOT changed.** The story planned to move its walk into this function. Reading it showed that its "already visited" test uses `|contains` on an array, which CLAUDE.md records as always false (not re-run here), and that it also follows parent maps and agent manual maps. Moving it would change the exporter's answer, and the story says to ask before pushing 76. So the exporter keeps its own walk and T-LINK-04-6 (answer identical before and after) does not apply. **Decision for the founder:** leave 76 alone (recommended) or fix its visited check as its own small change.
+- **`cycle` means a real loop** (the target is above the source on the path the walk took). A second flag, `shared_target`, marks a map that is also reached another way (a diamond or shortcut). The story had one flag; on the real data one flag called a harmless shortcut a "cycle".
+- **A target that is outside the architecture or missing is flagged in the answer (`target_listed: false`), not logged.** A read tool logging on every read would be noisy; story 06 is where orphans are reported.
+- The loop check follows one path per map (the first link that reached it). A loop that only exists through a second parent would show as `shared_target`, not `cycle`. The map is still listed once and never walked twice.
+
+**Not tested**
+
+- The tool end to end through the real AI connector (it lists its tools only after a reconnect; an unsigned call is refused by the gate).
+- `workflow_tests/1–12` and Playwright: nothing they cover was touched.
