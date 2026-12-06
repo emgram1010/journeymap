@@ -4555,6 +4555,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                                       value={linkEditLabel}
                                       onChange={(e) => setLinkEditLabel(e.target.value)}
                                       placeholder="Label (optional)"
+                                      maxLength={120}
                                       data-testid="cell-link-label"
                                       className="w-full px-2 py-1.5 text-xs border border-zinc-200 rounded-lg bg-white"
                                     />

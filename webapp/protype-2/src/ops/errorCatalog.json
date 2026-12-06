@@ -4056,5 +4056,15 @@
     "owner": "user",
     "severity": "info",
     "fix_hint": "Add the target map as a method in that Items cell, or choose exception or anti_journey."
+  },
+  "E-LINK-007": {
+    "code": "E-LINK-007",
+    "feature": "LINK-1",
+    "user_message": "A link label can be at most 120 characters. Shorten it and try again.",
+    "what_happened": "Creating or renaming a link was refused because its label was longer than 120 characters.",
+    "likely_cause": "A very long label was typed or sent by the AI.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Use a shorter label; the full detail belongs in the target map."
   }
 }

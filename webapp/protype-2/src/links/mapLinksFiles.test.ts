@@ -335,3 +335,29 @@ test('T-LINK-04-8: the tree shows cell links only, and no direct journey_link qu
   assert.ok(/cell links only|cell links/i.test(tool), 'the tool text says it shows cell links only');
   assert.ok(!/parent_map_id|agent_map_id/.test(code(read(WALK))), 'no parent or agent-manual edges in the walk');
 });
+
+// ── Link label limit: 120 characters, one shared answer (E-LINK-007) ──
+
+test('LABEL-1: renaming refuses a label over 120 characters with E-LINK-007', () => {
+  const s = code(read('functions/journey/link_update.xs'));
+  assert.ok(/\$label_to_write\|strlen/.test(s), 'measures the label that would be written');
+  assert.ok(/\$label_len\s*>\s*120/.test(s));
+  assert.ok(s.includes('"E-LINK-007"'));
+  assert.ok(/precondition \(\$reject_code != "E-LINK-007"\)/.test(s));
+});
+
+test('LABEL-2: creating refuses a long label through the shared guard, and both callers pass the label', () => {
+  const g = code(read('functions/journey/link_create_guard.xs'));
+  assert.ok(/text label\?/.test(g));
+  assert.ok(/\$label_len\s*>\s*120/.test(g));
+  assert.ok(g.includes('E-LINK-007'));
+  assert.ok(code(read('apis/journey_map/71_journey_architecture_journey_architecture_id_link_POST.xs')).includes('label: $input.label}'));
+  assert.ok(code(read('ai/tool/link_map.xs')).includes('label: $input.label}'));
+});
+
+test('LABEL-3: E-LINK-007 is in both catalogs and the app inputs stop at 120', () => {
+  assert.ok(read('webapp/protype-2/src/ops/errorCatalog.json').includes('"E-LINK-007"'));
+  assert.ok(read('functions/ops/error_catalog.xs').includes('"E-LINK-007"'));
+  assert.ok(read('webapp/protype-2/src/App.tsx').includes('maxLength={120}'));
+  assert.ok(read('webapp/protype-2/src/ArchitectureGraph.tsx').includes('maxLength={120}'));
+});

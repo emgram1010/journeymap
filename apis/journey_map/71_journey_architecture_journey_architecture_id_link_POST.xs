@@ -110,7 +110,7 @@ query "journey_architecture/{journey_architecture_id}/link" verb=POST {
     }
 
     function.run "journey/link_create_guard" {
-      input = {source_cell_id: $input.source_cell_id, link_type: $input.link_type, source_map_id: $input.source_map_id, target_map_id: $input.target_map_id, account_id: $guard_account, user_id: $auth.id, via: "app"}
+      input = {source_cell_id: $input.source_cell_id, link_type: $input.link_type, source_map_id: $input.source_map_id, target_map_id: $input.target_map_id, account_id: $guard_account, user_id: $auth.id, via: "app", label: $input.label}
     } as $create_guard
 
     // Enforce uniqueness: check for existing link with same (source_cell, target_map)

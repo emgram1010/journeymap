@@ -242,7 +242,7 @@ export default function ArchitectureGraph({architectureId, maps, links, onLinksC
                 <option key={t} value={t}>{LINK_TYPE_LABELS[t]}</option>
               ))}
             </select>
-            <input value={editLabel} onChange={(e) => setEditLabel(e.target.value)} placeholder="Label (optional)"
+            <input value={editLabel} onChange={(e) => setEditLabel(e.target.value)} placeholder="Label (optional)" maxLength={120}
               className="w-full px-2 py-1.5 text-xs border border-zinc-200 rounded-lg focus:outline-none" />
           </div>
           {linkError && (

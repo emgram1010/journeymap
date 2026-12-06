@@ -104,7 +104,7 @@ tool link_map {
     }
 
     function.run "journey/link_create_guard" {
-      input = {source_cell_id: $input.source_cell_id, link_type: $input.link_type, source_map_id: $input.source_map_id, target_map_id: $input.target_map_id, account_id: $guard_account, user_id: $guard_user, via: "ai"}
+      input = {source_cell_id: $input.source_cell_id, link_type: $input.link_type, source_map_id: $input.source_map_id, target_map_id: $input.target_map_id, account_id: $guard_account, user_id: $guard_user, via: "ai", label: $input.label}
     } as $create_guard
 
     // 5 — Enforce uniqueness: (source_cell, target_map)

@@ -1,4 +1,4 @@
-// LINK-1 story 03 — THE rule for changing a link's label or type. Endpoint 73 (the app) and the update_link AI tool both call this; neither holds a rule of its own. Callers say which fields were SENT with has_label / has_link_type (from the raw body), because an omitted optional text arrives as "" and cannot be told from an empty label (CLAUDE.md). has_label true with an empty label CLEARS it. Refusals, in order: link not found (E-LINK-001), source map not in the caller's account (E-LINK-002), an Items cell owns the link, before or after the change (E-LINK-003), nothing sent (E-LINK-004), unknown type (E-LINK-005). Every refusal logs link.change_rejected before it is raised; a success logs link.updated with the old and new values. Only the live link row changes: a published version keeps the link as it was published until a person presses Publish version again.
+// LINK-1 story 03 — THE rule for changing a link's label or type. Endpoint 73 (the app) and the update_link AI tool both call this; neither holds a rule of its own. Callers say which fields were SENT with has_label / has_link_type (from the raw body), because an omitted optional text arrives as "" and cannot be told from an empty label (CLAUDE.md). has_label true with an empty label CLEARS it. Refusals, in order: link not found (E-LINK-001), source map not in the caller's account (E-LINK-002), an Items cell owns the link, before or after the change (E-LINK-003), nothing sent (E-LINK-004), unknown type (E-LINK-005), a label over 120 characters (E-LINK-007). Every refusal logs link.change_rejected before it is raised; a success logs link.updated with the old and new values. Only the live link row changes: a published version keeps the link as it was published until a person presses Publish version again.
 function "journey/link_update" {
   input {
     int link_id
@@ -62,6 +62,10 @@ function "journey/link_update" {
       }
     }
 
+    var $label_len {
+      value = $label_to_write|strlen
+    }
+
     var $type_to_write {
       value = $old_type
     }
@@ -120,6 +124,12 @@ function "journey/link_update" {
           value = "E-LINK-005"
         }
       }
+
+      elseif ($input.has_label == true && $label_len > 120) {
+        var.update $reject_code {
+          value = "E-LINK-007"
+        }
+      }
     }
 
     var $via {
@@ -161,6 +171,11 @@ function "journey/link_update" {
     precondition ($reject_code != "E-LINK-005") {
       error_type = "inputerror"
       error = "A link type must be exception, anti_journey or sub_journey. (E-LINK-005)"
+    }
+
+    precondition ($reject_code != "E-LINK-007") {
+      error_type = "inputerror"
+      error = "A link label can be at most 120 characters. Shorten it and try again. (E-LINK-007)"
     }
 
     db.patch journey_link {
