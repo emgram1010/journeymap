@@ -432,8 +432,12 @@ function "ops/audit_integrity" {
 
             foreach ($link_orphans.orphans) {
               each as $lo {
+                var $lo_why {
+                  value = $lo.cell_on_other_map ? " (the source cell belongs to a different map; review by hand, the cleanup will not delete it)" : " (one or more no longer exist)"
+                }
+
                 var $lo_detail {
-                  value = "link " ~ ($lo.link_id|to_text) ~ ": source map " ~ ($lo.source_map|to_text) ~ ", target map " ~ ($lo.target_map|to_text) ~ ", source cell " ~ ($lo.source_cell|to_text) ~ " (one or more no longer exist)"
+                  value = "link " ~ ($lo.link_id|to_text) ~ ": source map " ~ ($lo.source_map|to_text) ~ ", target map " ~ ($lo.target_map|to_text) ~ ", source cell " ~ ($lo.source_cell|to_text) ~ $lo_why
                 }
 
                 conditional {

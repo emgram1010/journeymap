@@ -407,7 +407,8 @@ query "journey_cell/dedupe_apply" verb=POST {
 
     // LINK-1 story 06 — a removed duplicate's links MOVE to the kept cell, so the cell keeps its links. A link the
     // kept cell already has (same target), or one an earlier removed duplicate already moved there, is dropped
-    // instead, so (cell, target) stays unique. Pass 1 decides and records the answer on each row; pass 2 branches
+    // instead, so (cell, target) stays unique. When a dropped link carries a label and the link that stays has none, the label is
+    // copied onto the staying link first (finding 13; labels_kept counts them); if both have labels the kept link's label stays. Pass 1 decides and records the answer on each row; pass 2 branches
     // only on that row's own field (CLAUDE.md: never branch on a var updated in the same loop). The counts are taken in
     // pass 1, and pass 2's writes run in ONE transaction, so the links either all move or none do (Opus review). The
     // cell deletes above are not in that transaction; a failure between the two leaves orphan links, which the nightly
@@ -425,6 +426,10 @@ query "journey_cell/dedupe_apply" verb=POST {
     }
 
     var $links_dropped {
+      value = 0
+    }
+
+    var $labels_kept {
       value = 0
     }
 
@@ -470,16 +475,80 @@ query "journey_cell/dedupe_apply" verb=POST {
                       value = $moved_keys|get:$move_key:null
                     }
 
+                    var $am_obj {
+                      value = $already_moved ?? {}
+                    }
+
+                    var $am_id {
+                      value = $am_obj|get:"link_id":0
+                    }
+
+                    var $am_label {
+                      value = ($am_obj|get:"label":"") ?? ""
+                    }
+
+                    db.query journey_link {
+                      where = $db.journey_link.source_cell == $kept && $db.journey_link.target_map == $lk_target
+                      return = {type: "single"}
+                    } as $kept_row
+
+                    var $kept_row_id {
+                      value = $kept_row|get:"id":0
+                    }
+
+                    var $kept_label {
+                      value = ($kept_row|get:"label":"") ?? ""
+                    }
+
                     var $drop_it {
                       value = $kept_has > 0 || $already_moved != null
                     }
 
+                    // Which link ends up on the kept cell for this target, and what label it carries so far. A link
+                    // already moved or label-copied earlier in this run wins over the stored one (it holds the newer label).
+                    var $tgt_id {
+                      value = ($am_id != 0) ? $am_id : $kept_row_id
+                    }
+
+                    var $tgt_label {
+                      value = ($am_id != 0) ? $am_label : $kept_label
+                    }
+
+                    var $my_label {
+                      value = ($lk.label ?? "")
+                    }
+
+                    // The label rule: the kept link keeps its own label; only an EMPTY kept label takes the dropped link's.
+                    var $copy_it {
+                      value = $drop_it && ($tgt_id != 0) && ($tgt_label == "") && ($my_label != "")
+                    }
+
+                    var $base_label {
+                      value = $drop_it ? $tgt_label : $my_label
+                    }
+
+                    var $entry_label {
+                      value = $copy_it ? $my_label : $base_label
+                    }
+
+                    var $entry_id {
+                      value = $drop_it ? $tgt_id : $lk.id
+                    }
+
+                    var $entry {
+                      value = {link_id: $entry_id, label: $entry_label}
+                    }
+
                     array.push $link_moves {
-                      value = {link_id: $lk.id, kept_id: $kept, drop: $drop_it}
+                      value = {link_id: $lk.id, kept_id: $kept, drop: $drop_it, copy: $copy_it, copy_to: $tgt_id, copy_label: $my_label}
                     }
 
                     var $drop_n {
                       value = $drop_it|to_int
+                    }
+
+                    var $copy_n {
+                      value = $copy_it|to_int
                     }
 
                     var.update $links_dropped {
@@ -490,8 +559,12 @@ query "journey_cell/dedupe_apply" verb=POST {
                       value = $links_moved + 1 - $drop_n
                     }
 
+                    var.update $labels_kept {
+                      value = $labels_kept + $copy_n
+                    }
+
                     var.update $moved_keys {
-                      value = $moved_keys|set:$move_key:true
+                      value = $moved_keys|set:$move_key:$entry
                     }
                   }
                 }
@@ -506,6 +579,16 @@ query "journey_cell/dedupe_apply" verb=POST {
               each as $mv {
                 conditional {
                   if ($mv.drop == true) {
+                    conditional {
+                      if ($mv.copy == true) {
+                        db.patch journey_link {
+                          field_name = "id"
+                          field_value = $mv.copy_to
+                          data = {label: $mv.copy_label}
+                        } as $label_kept
+                      }
+                    }
+
                     db.del journey_link {
                       field_name = "id"
                       field_value = $mv.link_id
@@ -528,7 +611,7 @@ query "journey_cell/dedupe_apply" verb=POST {
         conditional {
           if (($link_moves|count) > 0) {
             function.run "ops/log_event" {
-              input = {feature: "LINK-1", step: "link.moved_with_dedupe", outcome: "success", severity: "info", user_id: $auth.id, account_id: 0, entity_type: "journey_link", entity_id: 0, correlation_id: "", error_code: "", duration_ms: 0, message: "Links on removed duplicate cells were moved to the kept cell.", metadata: {moved: $links_moved, dropped: $links_dropped}}
+              input = {feature: "LINK-1", step: "link.moved_with_dedupe", outcome: "success", severity: "info", user_id: $auth.id, account_id: 0, entity_type: "journey_link", entity_id: 0, correlation_id: "", error_code: "", duration_ms: 0, message: "Links on removed duplicate cells were moved to the kept cell.", metadata: {moved: $links_moved, dropped: $links_dropped, labels_kept: $labels_kept}}
             } as $_moves_logged
           }
         }
@@ -554,6 +637,7 @@ query "journey_cell/dedupe_apply" verb=POST {
     rows_deleted     : $deleted_count
     links_moved      : $links_moved
     links_dropped    : $links_dropped
+    labels_kept      : $labels_kept
     planned_deletions: $planned
     ambiguous_groups : $ambiguous
     ran_at           : "now"

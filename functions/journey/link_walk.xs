@@ -10,12 +10,21 @@
 // Answer is FLAT (decision L-3): maps[] (map_id, title, status, depth; 0 = the map asked for) and links[]
 // (link_id, link_type, label, source_map_id, source_stage_key / label, source_cell_id, target_map_id,
 // target_listed, cycle, shared_target). Plus cut_by_depth, cut_by_size, links_not_followed, max_depth_used, max_depth_clamped.
-//   cycle: true when the link leads back UP the path the walk took to reach its source (a real loop). The
-//          target is not walked a second time.
-//   shared_target: true when the target is already listed at the same or an earlier level but is NOT above the
-//          source: it is reached another way too (a diamond or a shortcut). Listed once, not walked again.
-//   target_listed: false when the target is not in maps[] (the target row is gone, it sits in another
-//          architecture, or the 100-map cap cut it).
+//   cycle: true when the target is the link's own source map (a self-link) or sits on the path the walk took
+//          to reach the source (the chain of "first listed from" maps up to the root). A loop back to an ancestor.
+//          The target is not walked a second time. Path = the walk's own discovery path; if a source can be
+//          reached by two routes, only the route that listed it counts as its path.
+//   shared_target: true when the target is listed, is NOT a cycle, and this link is not the one that put it in
+//          maps[]. Exactly one link per listed map (the highest link id among the links that first reached it)
+//          has shared_target false; every other link into it is flagged: a diamond (two parents, one child),
+//          a shortcut, or two cells of one map linking the same target. Listed once, not walked again.
+//   target_listed: false when the target is not in maps[] (the target row is gone or soft-deleted, it sits in
+//          another account or architecture, or the 100-map cap cut it). A map in another account is never
+//          listed and its title is never read (ONE visibility rule, shared with journey/map_links: same account
+//          as the map the walk starts from, account not 0, not soft-deleted).
+//   links_not_followed: links that start in a map at the last level (depth = max_depth) and lead to a map that
+//          is not listed, so a bigger max_depth could show something new; each such link counted once. Links
+//          from that level back to maps already listed are not counted.
 //
 // Caps, all here and nowhere else: depth 1..5 (the caller's value is moved to the nearest allowed one and the
 // answer says which was used), 100 maps (max_maps may only lower it; used by the tests).
@@ -47,6 +56,25 @@ function "journey/link_walk" {
 
     var $arch_id {
       value = $root.journey_architecture ?? 0
+    }
+
+    // The ONE visibility rule for linked maps (see journey/map_links): the root's own account, never 0, not soft-deleted.
+    var $root_account {
+      value = $root.account_id ?? 0
+    }
+
+    var $account_ok {
+      value = $root_account != 0
+    }
+
+    function.run "journey/deleted_map_ids" as $deleted
+
+    var $deleted_ids {
+      value = $deleted.ids
+    }
+
+    array.push $deleted_ids {
+      value = -1
     }
 
     var $d_req {
@@ -138,6 +166,11 @@ function "journey/link_walk" {
       value = {}
     }
 
+    // Which link put each listed map in maps[] (m:<id> -> link id). Only set for NEW maps.
+    var $disc_link_of {
+      value = {}
+    }
+
     var $unfollowed {
       value = 0
     }
@@ -164,7 +197,7 @@ function "journey/link_walk" {
         } as $lvl_links
 
         db.query journey_link {
-          where = ($not_follow == true) && ($db.journey_link.journey_architecture == $arch_id) && ($db.journey_link.source_map in $frontier)
+          where = ($not_follow == true) && ($db.journey_link.journey_architecture == $arch_id) && ($db.journey_link.source_map in $frontier) && ($db.journey_link.target_map not in $visited_ids)
           return = {type: "count"}
         } as $lvl_unfollowed
 
@@ -177,6 +210,10 @@ function "journey/link_walk" {
         }
 
         var $lvl_src {
+          value = {}
+        }
+
+        var $lvl_lnk {
           value = {}
         }
 
@@ -194,6 +231,14 @@ function "journey/link_walk" {
               value = $lvl_src|set:$lk_tk:$lk_src
             }
 
+            var $lk_id {
+              value = $lk.id
+            }
+
+            var.update $lvl_lnk {
+              value = $lvl_lnk|set:$lk_tk:$lk_id
+            }
+
             array.push $all_links {
               value = $lk
             }
@@ -205,7 +250,7 @@ function "journey/link_walk" {
         }
 
         db.query journey_map {
-          where = ($db.journey_map.id in $targets) && ($db.journey_map.journey_architecture == $arch_id) && ($db.journey_map.id not in $visited_ids)
+          where = ($account_ok == true) && ($db.journey_map.id in $targets) && ($db.journey_map.journey_architecture == $arch_id) && ($db.journey_map.account_id == $root_account) && ($db.journey_map.id not in $visited_ids) && ($db.journey_map.id not in $deleted_ids)
           sort = {id: "asc"}
           output = ["id", "title", "status"]
           return = {type: "list"}
@@ -263,6 +308,14 @@ function "journey/link_walk" {
 
             var.update $parent_of {
               value = $parent_of|set:$nm_key:$nm_src
+            }
+
+            var $nm_lnk {
+              value = ($lvl_lnk|get:$nm_key:null) ?? 0
+            }
+
+            var.update $disc_link_of {
+              value = $disc_link_of|set:$nm_key:$nm_lnk
             }
 
             var $nm_obj {
@@ -490,12 +543,24 @@ function "journey/link_walk" {
           value = ($l_p1 == $l_tgt) || ($l_p2 == $l_tgt) || ($l_p3 == $l_tgt) || ($l_p4 == $l_tgt) || ($l_p5 == $l_tgt)
         }
 
+        var $l_self {
+          value = $lnk.source_map == $l_tgt
+        }
+
         var $l_cycle {
-          value = $l_listed && $l_above
+          value = $l_listed && ($l_above || $l_self)
+        }
+
+        var $l_disc {
+          value = ($disc_link_of|get:$l_tgt_k:null) ?? 0
+        }
+
+        var $l_is_disc {
+          value = $l_disc == $lnk.id
         }
 
         var $l_shared {
-          value = $l_listed && ($l_above == false) && ($l_td <= $l_sd)
+          value = $l_listed && ($l_cycle == false) && ($l_is_disc == false)
         }
 
         var $l_type {

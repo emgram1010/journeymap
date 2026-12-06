@@ -1,4 +1,4 @@
-// LINK-1 story 03 — rename a link or change its type. The rules live in journey/link_update (the app's endpoint 73 uses the same function). Only the fields you send change: leave label out to keep it, send label "" to clear it. Changes the live map only; a published version keeps the link as published until a person presses Publish version.
+// LINK-1 story 03 — rename a link or change its type. The rules live in journey/link_update (the app's endpoint 73 uses the same function). Only the fields you send change: leave label out to keep it, send label "" to clear it (label null is read as not sent). Changes the live map only; a published version keeps the link as published until a person presses Publish version.
 tool update_link {
   instructions = "Change one link's label, its type, or both. Take link_id from get_map (each cell's links array). Leave a field out to keep it; send label as an empty string to clear it. link_type: exception, anti_journey or sub_journey. Sending neither is refused. A link an Items cell owns (managed true in get_map) is refused: change the method in that Items cell instead. If the change involves exception, the answer has a note: exception links are checked at Publish version, so run check_publish_ready. This changes the live map only; a published version keeps the link until a person presses Publish version. You never publish."
 
@@ -53,12 +53,30 @@ tool update_link {
       exclude_middleware = false
     } as $raw_input
 
+    // Three-way check (as update_stage_contract): omitted = keep, explicit null = keep (treated as not sent), explicit value (including "") = set or clear.
+    var $label_raw {
+      value = $raw_input|get:"label":"__absent__"
+    }
+
+    // `== null` is loose ("" equals null), so explicit null is told from "" by its JSON form.
+    var $label_json {
+      value = ($label_raw|json_encode)
+    }
+
     var $has_label {
-      value = ($raw_input|has:"label")
+      value = ($label_raw != "__absent__" && $label_json != "null")
+    }
+
+    var $link_type_raw {
+      value = $raw_input|get:"link_type":"__absent__"
+    }
+
+    var $link_type_json {
+      value = ($link_type_raw|json_encode)
     }
 
     var $has_link_type {
-      value = ($raw_input|has:"link_type")
+      value = ($link_type_raw != "__absent__" && $link_type_json != "null")
     }
 
     function.run "journey/link_update" {

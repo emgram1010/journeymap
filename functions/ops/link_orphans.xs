@@ -1,4 +1,4 @@
-// LINK-1 story 06 — THE ONE RULE for an orphan link: a journey_link row whose source map, target map or source cell no longer exists. Read-only. Used by the nightly integrity audit (ops/audit_integrity, which puts the count on the Health page) and by the one-time cleanup (ops/clean_link_orphans), so the two can never disagree about which rows are orphans. A link with source_cell 0 has no cell to check and is not counted as missing one.
+// LINK-1 story 06 — THE ONE RULE for an orphan link: a journey_link row whose source map, target map or source cell no longer exists. Read-only. Used by the nightly integrity audit (ops/audit_integrity, which puts the count on the Health page) and by the one-time cleanup (ops/clean_link_orphans), so the two can never disagree about which rows are orphans. A link with source_cell 0 has no cell to check and is not counted as missing one. A fourth case (finding 13): the source cell exists but belongs to a DIFFERENT map than the link's source_map (cell_on_other_map). That one is REPORT ONLY: ops/clean_link_orphans never deletes it, a person decides.
 function "ops/link_orphans" {
   input {
   }
@@ -74,6 +74,26 @@ function "ops/link_orphans" {
       }
     }
 
+    var $cell_maps {
+      value = {}
+    }
+
+    foreach ($cells) {
+      each as $cm {
+        var $cm_key {
+          value = "c:" ~ ($cm.id|to_text)
+        }
+
+        var $cm_map {
+          value = $cm.journey_map
+        }
+
+        var.update $cell_maps {
+          value = $cell_maps|set:$cm_key:$cm_map
+        }
+      }
+    }
+
     var $orphans {
       value = []
     }
@@ -87,6 +107,10 @@ function "ops/link_orphans" {
     }
 
     var $missing_source_cell {
+      value = 0
+    }
+
+    var $cell_on_other_map_count {
       value = 0
     }
 
@@ -128,10 +152,26 @@ function "ops/link_orphans" {
           value = $lk.source_cell != 0 && $cell_hit == null
         }
 
+        var $cell_map_id {
+          value = $cell_maps|get:$cell_key:null
+        }
+
+        var $has_cell_map {
+          value = $cell_map_id != null
+        }
+
+        var $wrong_map {
+          value = $cell_map_id != $lk.source_map
+        }
+
+        var $on_other_map {
+          value = ($no_src == false) && ($no_cell == false) && ($has_cell_map == true) && ($wrong_map == true)
+        }
+
         conditional {
-          if ($no_src || $no_tgt || $no_cell) {
+          if ($no_src || $no_tgt || $no_cell || $on_other_map) {
             array.push $orphans {
-              value = {link_id: $lk.id, journey_architecture: $lk.journey_architecture, source_map: $lk.source_map, target_map: $lk.target_map, source_cell: $lk.source_cell, link_type: $lk.link_type, missing_source_map: $no_src, missing_target_map: $no_tgt, missing_source_cell: $no_cell}
+              value = {link_id: $lk.id, journey_architecture: $lk.journey_architecture, source_map: $lk.source_map, target_map: $lk.target_map, source_cell: $lk.source_cell, link_type: $lk.link_type, missing_source_map: $no_src, missing_target_map: $no_tgt, missing_source_cell: $no_cell, cell_on_other_map: $on_other_map}
             }
           }
         }
@@ -147,6 +187,10 @@ function "ops/link_orphans" {
         var.update $missing_source_cell {
           value = $missing_source_cell + ($no_cell|to_int)
         }
+
+        var.update $cell_on_other_map_count {
+          value = $cell_on_other_map_count + ($on_other_map|to_int)
+        }
       }
     }
   }
@@ -158,5 +202,6 @@ function "ops/link_orphans" {
     missing_source_map : $missing_source_map
     missing_target_map : $missing_target_map
     missing_source_cell: $missing_source_cell
+    cell_on_other_map  : $cell_on_other_map_count
   }
 }

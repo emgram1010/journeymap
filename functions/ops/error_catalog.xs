@@ -990,6 +990,46 @@ function "ops/error_catalog" {
           severity     : "info"
           fix_hint     : "Use a shorter label; the full detail belongs in the target map."
         }
+        |set:"E-LINK-008":{
+          code         : "E-LINK-008"
+          feature      : "LINK-1"
+          user_message : "A map cannot be linked to itself. Choose a different target map."
+          what_happened: "Creating a link was refused because the source and target were the same map."
+          likely_cause : "A person or the AI picked the same map as both ends of the link."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Choose a different target map."
+        }
+        |set:"E-LINK-009":{
+          code         : "E-LINK-009"
+          feature      : "LINK-1"
+          user_message : "Both maps must be in this journey architecture. Pick maps from the same architecture."
+          what_happened: "Creating a link was refused because the source or target map is not in this architecture."
+          likely_cause : "A map from another architecture, or a wrong id, was used."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Pick maps that belong to the same architecture as the link."
+        }
+        |set:"E-LINK-010":{
+          code         : "E-LINK-010"
+          feature      : "LINK-1"
+          user_message : "That cell is not on the source map. Pick a cell from the source map."
+          what_happened: "Creating a link was refused because the chosen cell does not belong to the source map."
+          likely_cause : "A stale or wrong cell id was used, often after a map was changed."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Reload the map and pick a cell that is on the source map."
+        }
+        |set:"E-LINK-011":{
+          code         : "E-LINK-011"
+          feature      : "LINK-1"
+          user_message : "A link from this cell to that map already exists. Edit the existing link instead."
+          what_happened: "Creating a link was refused because that cell already links to that map (checked up front, and again by the unique index when two creates race)."
+          likely_cause : "A second create for the same cell and target, or two creates at once."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Change the existing link (update_link or the link editor) instead of adding another."
+        }
         |set:"E-DEL-003":{
           code         : "E-DEL-003"
           feature      : "LINK-1"

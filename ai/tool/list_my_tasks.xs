@@ -9,7 +9,10 @@
 // a link removed after the job started is still listed). Every link type is listed for reading; only an
 // exception link can start a job (can_start_job, decided once below). One snapshot read per distinct version,
 // then a lookup keyed "v:<version>::<stage>". The target's title is read live for display only; a target that
-// no longer exists comes back with missing = true, never an error.
+// no longer exists comes back with missing = true, never an error. missing means "the map row was not found in
+// this account", decided by a separate keyed set of found ids (a map with an empty title is NOT missing).
+// Each stage lists a (link_type, target_map_id) pair once: the entry keeps the LAST non-empty label (and lens_key)
+// in snapshot order. Built as an object keyed "<type>::<target>" whose |values is the list (no branch in the loop).
 tool list_my_tasks {
   instructions = "List the tasks assigned to you on published days, for one date (default: today), in this business: work_task_id, the job, the stage, the status (not_started, in_progress, blocked, done, skipped), and the step's links (exceptions, sub-journeys, anti-journeys) from the job's published version — only exception links (can_start_job true) can take work, and only once their map has a published version. Use record_my_task_event to start, finish, block or skip one. You never see or touch another person's tasks. From an outside assistant, pass journey_architecture_id."
 
@@ -254,6 +257,10 @@ tool list_my_tasks {
       value = {}
     }
 
+    var $target_found {
+      value = {}
+    }
+
     foreach ($targets) {
       each as $tm {
         var $tm_key {
@@ -266,6 +273,14 @@ tool list_my_tasks {
 
         var.update $target_titles {
           value = $target_titles|set:$tm_key:$tm_title
+        }
+
+        var $tm_one {
+          value = 1
+        }
+
+        var.update $target_found {
+          value = $target_found|set:$tm_key:$tm_one
         }
       }
     }
@@ -314,8 +329,12 @@ tool list_my_tasks {
               value = $target_titles|get:$sl_title_key:null
             }
 
+            var $sl_found {
+              value = ($target_found|get:$sl_title_key:null) ?? 0
+            }
+
             var $sl_missing {
-              value = $sl_title_raw == null
+              value = $sl_found == 0
             }
 
             var $sl_title {
@@ -330,16 +349,44 @@ tool list_my_tasks {
               value = "v:" ~ $lv_id_text ~ "::" ~ $sl_stage
             }
 
-            var $sl_list {
-              value = ($links_by_stage|get:$sl_key:null) ?? []
+            var $sl_entry_key {
+              value = $sl_type ~ "::" ~ ($sl_target|to_text)
             }
 
-            array.push $sl_list {
-              value = {link_type: $sl_type, label: $sl_label, lens_key: $sl_lens, target_map_id: $sl_target, target_map_title: $sl_title, missing: $sl_missing, can_start_job: $sl_can_start}
+            var $sl_cur {
+              value = ($links_by_stage|get:$sl_key:null) ?? {}
+            }
+
+            var $sl_prev {
+              value = ($sl_cur|get:$sl_entry_key:null) ?? {}
+            }
+
+            var $sl_prev_label {
+              value = $sl_prev|get:"label":""
+            }
+
+            var $sl_prev_lens {
+              value = $sl_prev|get:"lens_key":""
+            }
+
+            var $sl_keep_label {
+              value = (($sl_label != "") ? $sl_label : $sl_prev_label)
+            }
+
+            var $sl_keep_lens {
+              value = (($sl_lens != "") ? $sl_lens : $sl_prev_lens)
+            }
+
+            var $sl_entry {
+              value = {link_type: $sl_type, label: $sl_keep_label, lens_key: $sl_keep_lens, target_map_id: $sl_target, target_map_title: $sl_title, missing: $sl_missing, can_start_job: $sl_can_start}
+            }
+
+            var $sl_next {
+              value = $sl_cur|set:$sl_entry_key:$sl_entry
             }
 
             var.update $links_by_stage {
-              value = $links_by_stage|set:$sl_key:$sl_list
+              value = $links_by_stage|set:$sl_key:$sl_next
             }
           }
         }
@@ -364,8 +411,12 @@ tool list_my_tasks {
           value = "v:" ~ ($t_version|to_text) ~ "::" ~ ($t.stage_key ?? "")
         }
 
+        var $t_links_obj {
+          value = ($links_by_stage|get:$t_links_key:null) ?? {}
+        }
+
         var $t_links {
-          value = ($links_by_stage|get:$t_links_key:null) ?? []
+          value = $t_links_obj|values
         }
 
         array.push $rows {

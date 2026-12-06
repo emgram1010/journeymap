@@ -75,5 +75,12 @@ table journey_link {
         {name: "target_map", op: "asc"}
       ]
     }
+    {
+      type : "btree|unique"
+      field: [
+        {name: "source_cell", op: "asc"}
+        {name: "target_map", op: "asc"}
+      ]
+    }
   ]
 }

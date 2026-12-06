@@ -177,7 +177,7 @@ test('story 08 fix: creating a link in the app uses the same account rule as cha
   const s = code(read('apis/journey_map/71_journey_architecture_journey_architecture_id_link_POST.xs'));
   assert.ok(s.includes('($actor_account != 0 && $source_account == $actor_account)'));
   assert.ok(s.includes('$architecture.owner_user == $auth.id || $same_account == true'));
-  assert.ok(s.indexOf('accessdenied') < s.indexOf('source_map does not belong'), 'access is decided before anything is said about the map');
+  assert.ok(s.indexOf('accessdenied') < s.indexOf('function.run "journey/link_create_guard"'), 'access is decided before the guard says anything about the maps');
 });
 
 test('story 08 fix: the published-link check covers every map of the account, one snapshot per map', () => {

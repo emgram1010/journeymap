@@ -121,6 +121,7 @@ import {computeMapReadiness, computeKnowledgeReadiness, type ReadinessLensInput,
 import {KIND_CHOICES, KIND_LOCKED_MESSAGE, knowledgeStagesFromMap, normalizeKind, publishNote, type MapKind} from './mapkind/kindModel';
 import {LINK_TYPE_HELP, stageExceptionTargets, type LiveCellLink} from './exceptions/exceptionLinks';
 import type {CellLinkInfo} from './journeyMatrixTabulatorHelpers';
+import {buildStripView, removeLinkFailureText} from './links/linkAppFixes';
 import {buildCalledFrom, buildCellLinkMap, cellLinksFor, panelLinkRules, removeConfirmText, toBadge, type CellLink, type MapLinksAnswer} from './links/linkBadges';
 import {listItemTypes} from './catalog/catalogApi';
 import {listMethods} from './catalog/catalogApi';
@@ -1088,6 +1089,8 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
   // The app has no read-only viewer mode today (maps load for their owner only), so every shown map is editable;
   // the rule for a viewer is still in panelLinkRules and tested, ready for when a viewer role exists.
   const canEditMapLinks = true;
+  // The strip needs only linked_from; the parent's cell (inboundContext) just adds detail when it could be read.
+  const stripView = useMemo(() => buildStripView(calledFrom, inboundContext), [calledFrom, inboundContext]);
 
   const startLinkEdit = (l: CellLink) => {
     setLinkEditId(l.link_id);
@@ -1123,7 +1126,11 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
       await reloadMapLinks();
     } catch (err) {
       setPendingRemoveLink(null);
-      setLinkEditError(friendlyError(err, 'Could not remove this link.'));
+      // The editor may not be open (a broken link has no editor), so the refusal goes to the page banner too.
+      const text = removeLinkFailureText(friendlyError(err, ''));
+      setLinkEditError(text);
+      setXanoError(text);
+      void reloadMapLinks(); // the link stays shown if the server kept it
     } finally {
       setLinkEditBusy(false);
     }
@@ -1660,6 +1667,9 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
         applyJourneyMapBundle(bundle);
       }
 
+      // The AI can add, change or remove links; re-read them so the badges are current.
+      void reloadMapLinks();
+
       // ── Phase queue build loop (BPC-01) ──
       if (isBuildLoopingRef.current) {
         // Collect per-phase summary entry (ARO-05)
@@ -1704,7 +1714,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
       // Keep isSendingMessage true while phases are still running
       if (!isContinuation && !isBuildLoopingRef.current) setIsSendingMessage(false);
     }
-  }, [conversationRecord?.id, inputText, isChatMode, chatSubMode, activeSpecialistKey, activeConsortiumKeys, journeyMapRecord, selectedCellContext, lenses, stages, inboundContext, journeySettings, applyJourneyMapBundle]);
+  }, [conversationRecord?.id, inputText, isChatMode, chatSubMode, activeSpecialistKey, activeConsortiumKeys, journeyMapRecord, selectedCellContext, lenses, stages, inboundContext, journeySettings, applyJourneyMapBundle, reloadMapLinks]);
 
   // Keep the ref in sync so recursive continuation calls always use the latest version
   useEffect(() => { handleSendMessageRef.current = handleSendMessage; }, [handleSendMessage]);
@@ -2266,6 +2276,7 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
     if (!journeyMapRecord) return;
     await saveItemsCell(journeyMapRecord.id, journeyCellId, input);
     await refreshCurrentJourneyMap(journeyMapRecord);
+    await reloadMapLinks(); // the server rebuilds this cell's sub-journey links on save
   };
 
   // ── ORD-1 (US-ORD-1-05) — insert on the seam, move with arrows ────────────
@@ -2545,33 +2556,30 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
         <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
 
       {/* Parent Journey Context Strip — shown when this map is a child (anti-journey / exception / sub-journey) */}
-      {inboundContext && (() => {
+      {stripView && (() => {
         const LINK_TYPE_LABEL: Record<string, string> = {exception: 'Exception', anti_journey: 'Anti-Journey', sub_journey: 'Sub-Journey'};
         const LINK_TYPE_ICON: Record<string, string> = {exception: '⚠', anti_journey: '↩', sub_journey: '⤵'};
-        const truncated = inboundContext.trigger_content
-          ? (inboundContext.trigger_content.length > 120
-              ? inboundContext.trigger_content.slice(0, 117) + '…'
-              : inboundContext.trigger_content)
+        const truncated = stripView.trigger
+          ? (stripView.trigger.length > 120
+              ? stripView.trigger.slice(0, 117) + '…'
+              : stripView.trigger)
           : null;
         return (
           <div className="relative shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-1.5 flex items-center gap-3 z-10">
-            <span className="text-sm shrink-0" title={LINK_TYPE_LABEL[inboundContext.link_type]}>{LINK_TYPE_ICON[inboundContext.link_type]}</span>
-            <span className="text-[11px] font-semibold text-amber-700 shrink-0 uppercase tracking-wider">{LINK_TYPE_LABEL[inboundContext.link_type]}</span>
+            <span className="text-sm shrink-0" title={LINK_TYPE_LABEL[stripView.linkType]}>{LINK_TYPE_ICON[stripView.linkType]}</span>
+            <span className="text-[11px] font-semibold text-amber-700 shrink-0 uppercase tracking-wider">{LINK_TYPE_LABEL[stripView.linkType]}</span>
             <span className="text-zinc-300 shrink-0">·</span>
-            <span className="text-[11px] font-semibold text-zinc-600 shrink-0 truncate max-w-[120px]" title={inboundContext.parent_map_title}>{inboundContext.parent_map_title}</span>
-            <span className="text-zinc-300 shrink-0">·</span>
-            <span className="text-[11px] text-zinc-500 shrink-0">{inboundContext.source_stage_label} × {inboundContext.source_lens_label}</span>
+            <span className="text-[11px] font-semibold text-zinc-600 shrink-0 truncate max-w-[120px]" title={stripView.parentTitle}>{stripView.parentTitle}</span>
+            {stripView.where && (<>
+              <span className="text-zinc-300 shrink-0">·</span>
+              <span className="text-[11px] text-zinc-500 shrink-0">{stripView.where}</span>
+            </>)}
             {truncated ? (
               <>
                 <span className="text-zinc-300 shrink-0">·</span>
-                <span className="text-[11px] text-zinc-500 italic truncate min-w-0" title={inboundContext.trigger_content ?? undefined}>"{truncated}"</span>
+                <span className="text-[11px] text-zinc-500 italic truncate min-w-0" title={stripView.trigger ?? undefined}>"{truncated}"</span>
               </>
-            ) : (
-              <>
-                <span className="text-zinc-300 shrink-0">·</span>
-                <span className="text-[11px] text-zinc-400 italic shrink-0">No content recorded at this cell</span>
-              </>
-            )}
+            ) : null}
             {calledFrom.moreCount > 0 && (
               <button type="button" data-testid="called-from-more" onClick={() => setCalledFromOpen((v) => !v)}
                 className="ml-auto shrink-0 text-[11px] font-medium text-amber-700 hover:text-amber-900">
@@ -2594,12 +2602,12 @@ export default function App({ journeyMapId }: { journeyMapId?: number }) {
                 )}
               </ul>
             )}
-            <button
-              onClick={() => navigate(`/maps/${inboundContext.parent_map_id}?arch=${architectureId}`)}
+            {stripView.openable && <button
+              onClick={() => navigate(`/maps/${stripView.parentMapId}?arch=${architectureId}`)}
               className={`${calledFrom.moreCount > 0 ? "ml-3" : "ml-auto"} shrink-0 text-[11px] font-medium text-amber-700 hover:text-amber-900 flex items-center gap-1 transition-colors`}
             >
               View source <ArrowLeft className="w-3 h-3 rotate-180" />
-            </button>
+            </button>}
           </div>
         );
       })()}

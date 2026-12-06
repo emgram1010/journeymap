@@ -11,17 +11,24 @@
 //             oldest first, at most 50: link_id, link_type, label, source_map_id,
 //             source_map_title, source_stage_key / label, source_lens_key / label,
 //             source_cell_id, source_missing (the source map or cell is gone),
-//             source_not_visible (another owner: titles and labels are blank).
+//             source_not_visible (another account: titles and labels are blank).
 //   linked_from_total / linked_from_truncated: the real count and whether it was cut at 50.
 //
 // Each link: link_id, link_type, label, target_map_id, target_map_title,
 // target_map_status, target_has_published_version, managed.
 //   target_map_status: the map's own status word (draft / active / archived),
-//     "missing" when the target row is gone, "not_visible" when it belongs to
-//     another owner (the title is then empty).
+//     "missing" when the target row is gone (or soft-deleted), "not_visible" when
+//     it belongs to another account (the title is then empty).
 //   target_has_published_version: the target has at least one published version.
 //   managed: a sub_journey link on an Items cell. The Items cell rewrites these
 //     itself on every save, so story 03 refuses outside edits to them.
+//
+// ONE VISIBILITY RULE FOR LINKED MAPS (story 08 finding 9; the same rule journey/link_walk uses for
+// get_link_tree): a linked map is shown only when it is in the SAME ACCOUNT as the map being read (the
+// caller's own account: every reader gates the source map to the caller first) and the account is not 0 and
+// the map is not soft-deleted (journey/deleted_map_ids, same marker visible_map_ids reads). The map's owner
+// does not matter: a teammate's map in the same account is shown. A map in another account never gives a
+// title: "not_visible", blank title. A soft-deleted map reads as "missing".
 //
 // One query for the map's cells, lenses, links, target maps and target versions.
 // Nothing runs a query inside the per-link loop. Read-only.
@@ -43,8 +50,18 @@ function "journey/map_links" {
       field_value = $input.journey_map_id
     } as $source
 
-    var $src_owner {
-      value = $source.owner_user ?? 0
+    var $src_account {
+      value = $source.account_id ?? 0
+    }
+
+    function.run "journey/deleted_map_ids" as $deleted
+
+    var $deleted_ids {
+      value = $deleted.ids
+    }
+
+    array.push $deleted_ids {
+      value = -1
     }
 
     db.query journey_lens {
@@ -134,8 +151,8 @@ function "journey/map_links" {
     }
 
     db.query journey_map {
-      where = $db.journey_map.id in $target_ids
-      output = ["id", "title", "status", "owner_user"]
+      where = ($db.journey_map.id in $target_ids) && ($db.journey_map.id not in $deleted_ids)
+      output = ["id", "title", "status", "account_id"]
       return = {type: "list"}
     } as $target_maps
 
@@ -163,8 +180,8 @@ function "journey/map_links" {
           value = $tm.status ?? ""
         }
 
-        var $tm_owner {
-          value = $tm.owner_user ?? 0
+        var $tm_account {
+          value = $tm.account_id ?? 0
         }
 
         var $tm_id {
@@ -172,7 +189,7 @@ function "journey/map_links" {
         }
 
         var $tm_info {
-          value = {id: $tm_id, title: $tm_title, status: $tm_status, owner_user: $tm_owner}
+          value = {id: $tm_id, title: $tm_title, status: $tm_status, account_id: $tm_account}
         }
 
         var.update $target_info {
@@ -241,8 +258,8 @@ function "journey/map_links" {
     }
 
     db.query journey_map {
-      where = $db.journey_map.id in $in_map_ids
-      output = ["id", "title", "owner_user"]
+      where = ($db.journey_map.id in $in_map_ids) && ($db.journey_map.id not in $deleted_ids)
+      output = ["id", "title", "account_id"]
       return = {type: "list"}
     } as $in_maps
 
@@ -298,8 +315,8 @@ function "journey/map_links" {
           value = $in_m.title ?? ""
         }
 
-        var $in_m_owner {
-          value = $in_m.owner_user ?? 0
+        var $in_m_account {
+          value = $in_m.account_id ?? 0
         }
 
         var $in_m_id {
@@ -307,7 +324,7 @@ function "journey/map_links" {
         }
 
         var $in_m_obj {
-          value = {id: $in_m_id, title: $in_m_title, owner_user: $in_m_owner}
+          value = {id: $in_m_id, title: $in_m_title, account_id: $in_m_account}
         }
 
         var.update $in_map_info {
@@ -459,7 +476,7 @@ function "journey/map_links" {
         }
 
         var $i_hidden {
-          value = ($i_map_missing == false) && (($i_map|get:"owner_user":0) != $src_owner)
+          value = ($i_map_missing == false) && (($src_account == 0) || (($i_map|get:"account_id":0) != $src_account))
         }
 
         var $i_title {
@@ -563,12 +580,12 @@ function "journey/map_links" {
           value = $l_found_id == 0
         }
 
-        var $l_owner {
-          value = $l_info|get:"owner_user":0
+        var $l_account {
+          value = $l_info|get:"account_id":0
         }
 
         var $l_is_hidden {
-          value = ($l_is_missing == false) && ($l_owner != $src_owner)
+          value = ($l_is_missing == false) && (($src_account == 0) || ($l_account != $src_account))
         }
 
         var $l_raw_title {
