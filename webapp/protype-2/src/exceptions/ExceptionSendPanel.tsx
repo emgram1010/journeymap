@@ -203,7 +203,9 @@ export default function ExceptionSendPanel({workItemId, workTaskId, variant, lin
     setSheetError(null);
     try {
       const result = await raiseException(activeStep, buildExceptionRequest(sheet, requestId || newCorrelationId()));
-      const target = stepOptions.find((o) => o.target_map_id === sheet.targetMapId)?.target_map_title ?? 'the linked map';
+      // LINK-1 story 07 review: the toast names the choice the way the button did (the label, else the map).
+      const chosen = stepOptions.find((o) => o.target_map_id === sheet.targetMapId);
+      const target = chosen ? sendOptionName(chosen) : 'the linked map';
       const moved = result.child.lines.map((l) => ({
         label: effectiveLines.find((x) => x.item_type_id === l.item_type_id)?.label ?? l.item_key,
         quantity: l.quantity,

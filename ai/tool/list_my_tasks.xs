@@ -11,7 +11,7 @@
 // then a lookup keyed "v:<version>::<stage>". The target's title is read live for display only; a target that
 // no longer exists comes back with missing = true, never an error.
 tool list_my_tasks {
-  instructions = "List the tasks assigned to you on published days, for one date (default: today), in this business: work_task_id, the job, the stage, the status (not_started, in_progress, blocked, done, skipped), and the step's links (exceptions, sub-journeys, anti-journeys) from the job's published version — only links with can_start_job true can take work. Use record_my_task_event to start, finish, block or skip one. You never see or touch another person's tasks. From an outside assistant, pass journey_architecture_id."
+  instructions = "List the tasks assigned to you on published days, for one date (default: today), in this business: work_task_id, the job, the stage, the status (not_started, in_progress, blocked, done, skipped), and the step's links (exceptions, sub-journeys, anti-journeys) from the job's published version — only exception links (can_start_job true) can take work, and only once their map has a published version. Use record_my_task_event to start, finish, block or skip one. You never see or touch another person's tasks. From an outside assistant, pass journey_architecture_id."
 
   input {
     text date? filters=trim {
@@ -243,8 +243,9 @@ tool list_my_tasks {
       }
     }
 
+    // Own account only (review hardening): links never cross accounts today, but a title is never read from another.
     db.query journey_map {
-      where = $db.journey_map.id in $target_ids
+      where = $db.journey_map.id in $target_ids && $db.journey_map.account_id == $cop1_gate.account_id
       return = {type: "list"}
       output = ["id", "title"]
     } as $targets

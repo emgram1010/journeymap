@@ -149,3 +149,15 @@ test('T-LINK-07-6: one snapshot read per distinct version, not per task', () => 
   const reads = s.match(/db\.(query|get) journey_map_version/g) ?? [];
   assert.equal(reads.length, 2, 'the existing id list plus ONE snapshot query');
 });
+
+// ── Opus review of story 07 ──
+
+test('review: the sent toast names the choice like the button did (label, else map)', () => {
+  const s = read('webapp/protype-2/src/exceptions/ExceptionSendPanel.tsx');
+  assert.ok(s.includes('const target = chosen ? sendOptionName(chosen)'));
+});
+
+test("review: list_my_tasks reads target titles from the caller's own account only", () => {
+  const s = code(read(MY_TASKS));
+  assert.ok(s.includes('$db.journey_map.id in $target_ids && $db.journey_map.account_id == $cop1_gate.account_id'));
+});

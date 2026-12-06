@@ -1094,6 +1094,8 @@ export interface JobSendOption {
   target_map_id: number;
   target_map_title: string;
   published: boolean;
+  /** LINK-1 story 07: the link's label from the job's version; empty on older versions. */
+  link_label?: string;
 }
 
 /**

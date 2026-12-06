@@ -1,6 +1,6 @@
 # US-LINK-1-07 — Links reach the running work
 
-**Epic:** LINK-1 · **Size:** M · **Model:** **Opus 5.5** · **Status:** ✅ Built and live (2026-12-06) — Opus review next
+**Epic:** LINK-1 · **Size:** M · **Model:** **Opus 5.5** · **Status:** ✅ Built and live (2026-12-06) — Opus review done
 **Depends on:** stories 01–06; decision L-2. **Read with:** `epic.md` §2 (snapshot and EXC-1 rows), `product/stories/phase-4/EPIC-PUB-1-publish-version.md`, `webapp/protype-2/src/exceptions/exceptionLinks.ts`.
 
 **Why Opus:** it changes what Publish version freezes. A mistake here changes stored hashes or what a running
@@ -128,3 +128,17 @@ readiness rule, and the founder's decision on what "the actor left the path" sta
 - Known edge: a target map with an empty title is reported `missing: true` (loose `== null`). Titles are required in the app.
 
 **Frontend:** goes into the next zip, after the mobile-friendly work merges (one upload).
+
+## Opus review and fixes (2026-12-06, Opus 5.5)
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | Label picked inside a branch on a var declared earlier in the same loop pass (job_links, 610) — feared silent drop | **Not a bug.** Live probe: a FRESH `var` declared in the iteration and then branched on keeps every write (2 of 2 labels kept). The CLAUDE.md trap is specifically a var `var.update`d earlier in the same pass |
+| 2 | Sent toast named the map while the button named the label | Toast now uses `sendOptionName` (label, else map). E-EXC-003 deliberately keeps the map name: the map is what needs Publish version |
+| 3 | `JobSendOption` type lacked `link_label` | Added |
+| 4 | AI instruction overstated "can start" | Reworded: only exception links, and only once their map has a published version |
+| 5 | Target-title lookup in `list_my_tasks` had no account filter | Added `account_id == caller's account` (no leak existed: links stay in one architecture) |
+| 6 | `list_my_tasks` lists two entries when two rows of a stage link the same map | Left as is (rare, harmless) |
+
+- Hash, old snapshots, and the one shared naming rule were checked and found fine.
+- Unit 1717/1717, tsc clean. `list_my_tasks` (169) pushed; probe function deleted.

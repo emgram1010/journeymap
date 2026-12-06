@@ -90,6 +90,7 @@ export function validateSheet(
   stepOptions: readonly SendOption[],
 ): SheetProblem | null {
   const target = stepOptions.find((o) => o.target_map_id === state.targetMapId);
+  // Names the MAP, not the link label: it is the map that needs Publish version.
   if (target && !target.published) {
     return {code: 'E-EXC-003', message: `${target.target_map_title} hasn't been published yet. Publish it, then try again.`};
   }
