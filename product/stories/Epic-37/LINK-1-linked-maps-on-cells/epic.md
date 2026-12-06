@@ -1,7 +1,7 @@
 # LINK-1 — Linked maps (exceptions, anti-journeys, sub-journeys) are visible on the parent's cells
 
 **Epic ID:** LINK-1
-**Status:** 🟡 In build. Approved 2026-12-04 (L-1 to L-4 as recommended). Stories 00–04 built and live; 00–03 committed. Opus review of story 03 done. Story 04 built and live (2026-12-06; endpoint 76 left untouched, decision for founder). Story 05 built (2026-12-06; unit-tested, browser tests T-LINK-05-5/6 not run, frontend not uploaded). Story 06 built and live (2026-12-06; unique index added; Opus review fixes live). Story 07 built and live (2026-12-06; frontend waits for the next zip). Opus review of 07 done (fixes live). Story 08 final review done (Fable 5.2): no serious problem, 13 findings, fixes wait for the founder.
+**Status:** 🟡 In build. Approved 2026-12-04 (L-1 to L-4 as recommended). Stories 00–04 built and live; 00–03 committed. Opus review of story 03 done. Story 04 built and live (2026-12-06; endpoint 76 left untouched, decision for founder). Story 05 built (2026-12-06; unit-tested, browser tests T-LINK-05-5/6 not run, frontend not uploaded). Story 06 built and live (2026-12-06; unique index added; Opus review fixes live). Story 07 built and live (2026-12-06; frontend waits for the next zip). Opus review of 07 done (fixes live). Story 08 final review done (Fable 5.2): no serious problem, 13 findings; the 3 Medium ones fixed and live (2026-12-06), 10 small ones open.
 **Raised by:** founder, 2026-12-04, after a test: map 402 (happy path) linked to map 403 ("Customer ghosted") and `get_map(402)` showed no trace of the link.
 **Written by:** Fable 5.2, against the repo files. Live Xano is compared in story 00.
 **Size:** M (eight MVP stories plus a final review; one deferred)

@@ -104,8 +104,9 @@ query "journey_architecture/{journey_architecture_id}" verb=DELETE {
     foreach ($maps) {
       each as $m {
         // LINK-1 story 06: links inside the architecture never block; they all go with it.
+        // Story 08 fix: a PUBLISHED version of a map OUTSIDE this architecture that links here still blocks.
         function.run "journey/assert_map_unused" {
-          input = {journey_map_id: $m.id, skip_link_check: true}
+          input = {journey_map_id: $m.id, skip_link_check: false, ignore_sources_in_architecture_id: $input.journey_architecture_id}
         } as $u
 
         array.push $usage_checks {
@@ -151,6 +152,10 @@ query "journey_architecture/{journey_architecture_id}" verb=DELETE {
       value = ""
     }
 
+    var $reject_code {
+      value = "E-DEL-001"
+    }
+
     conditional {
       if ($blocked_reason == "in_use_by_plan") {
         var.update $reject_msg {
@@ -176,6 +181,18 @@ query "journey_architecture/{journey_architecture_id}" verb=DELETE {
     }
 
     conditional {
+      if ($blocked_reason == "linked_by_published_version") {
+        var.update $reject_code {
+          value = "E-DEL-003"
+        }
+
+        var.update $reject_msg {
+          value = "The published version of '" ~ $blocked_by ~ "' (in another architecture) links to the map '" ~ $blocked_map_title ~ "', so work could still start from it. Remove that link, press Publish version on that map, then delete this architecture. (E-DEL-003)"
+        }
+      }
+    }
+
+    conditional {
       if ($blocked_reason != "") {
         function.run "ops/log_event" {
           input = {
@@ -188,7 +205,7 @@ query "journey_architecture/{journey_architecture_id}" verb=DELETE {
             entity_type   : "journey_architecture"
             entity_id     : $input.journey_architecture_id
             correlation_id: $input.correlation_id
-            error_code    : "E-DEL-001"
+            error_code    : $reject_code
             message       : "Architecture delete refused — one of its maps is in use."
             metadata      : {
             blocked_map: $blocked_map_title

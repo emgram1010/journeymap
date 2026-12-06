@@ -1,5 +1,6 @@
 // Create a directed link from a specific cell in one map to another map.
-// Both maps must belong to the same architecture as the authenticated owner.
+// Both maps must belong to the same architecture. The caller must own the architecture or be in the source
+// map's own account: the same rule as changing or removing a link (73, 74) and the link_map AI tool (story 08 fix).
 // Uniqueness enforced: (source_cell_id, target_map_id) must not already exist.
 // owner_user is inherited from the architecture — never accepted from client input.
 query "journey_architecture/{journey_architecture_id}/link" verb=POST {
@@ -66,16 +67,35 @@ query "journey_architecture/{journey_architecture_id}/link" verb=POST {
       error = "Journey Architecture not found"
     }
   
-    precondition ($architecture.owner_user == $auth.id) {
-      error_type = "accessdenied"
-      error = "Access denied"
-    }
-  
     // Verify source map belongs to this architecture
     db.get journey_map {
       field_name = "id"
       field_value = $input.source_map_id
     } as $source_map
+
+    // THE LINK ACCESS RULE (story 08 fix): the architecture's owner, or anyone in the source map's own account.
+    // Account 0 is no account. A missing source map is denied here, before anything about it is said.
+    db.get user {
+      field_name = "id"
+      field_value = $auth.id
+    } as $actor
+
+    var $actor_account {
+      value = $actor.account_id ?? 0
+    }
+
+    var $source_account {
+      value = ($source_map|get:"account_id":0) ?? 0
+    }
+
+    var $same_account {
+      value = ($actor_account != 0 && $source_account == $actor_account)
+    }
+
+    precondition ($architecture.owner_user == $auth.id || $same_account == true) {
+      error_type = "accessdenied"
+      error = "Access denied"
+    }
   
     precondition ($source_map != null && $source_map.journey_architecture == $input.journey_architecture_id) {
       error_type = "inputerror"

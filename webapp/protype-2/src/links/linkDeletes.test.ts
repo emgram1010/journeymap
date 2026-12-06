@@ -41,9 +41,10 @@ test('T-LINK-06-1: a published version of another map that links here refuses th
   assert.ok(/published_link_names/.test(s));
 });
 
-test('T-LINK-06-1: the architecture delete skips the link check (its links all go with it), the map delete keeps it', () => {
+test('T-LINK-06-1: the architecture delete ignores only links from inside itself (story 08 fix), the map delete checks all', () => {
   assert.ok(/bool skip_link_check\?/.test(read(UNUSED)));
-  assert.ok(/skip_link_check\s*:\s*true/.test(code(read(ARCH_DELETE))), 'architecture passes true');
+  assert.ok(!/skip_link_check\s*:\s*true/.test(code(read(ARCH_DELETE))), 'architecture no longer skips the whole check');
+  assert.ok(code(read(ARCH_DELETE)).includes('ignore_sources_in_architecture_id: $input.journey_architecture_id'));
   assert.ok(/skip_link_check\s*:\s*false/.test(code(read(MAP_DELETE))), 'map delete passes false explicitly');
 });
 
@@ -161,8 +162,39 @@ test('Opus review: a published link from a map in ANOTHER architecture is still 
 
 test('Opus review: an admin of the map\'s account can read its links (the delete confirm needs them)', () => {
   const s = code(read('apis/journey_map/749_journey_map_journey_map_id_links_GET.xs'));
-  assert.ok(/\$actor\.role == "admin"/.test(s));
-  assert.ok(/\$model\.owner_user == \$auth\.id \|\| \$is_admin_here == true/.test(s));
+  assert.ok(s.includes('$model.owner_user == $auth.id || $same_account == true'));
+});
+
+// ── Story 08 fixes ──
+
+test('story 08 fix: links are readable by anyone in the account that owns the map, never by account 0', () => {
+  const s = code(read('apis/journey_map/749_journey_map_journey_map_id_links_GET.xs'));
+  assert.ok(s.includes('($actor_account != 0 && $model.account_id == $actor_account)'));
+  assert.ok(!s.includes('role == "admin"'), 'no admin-only door: the rule is the account');
+});
+
+test('story 08 fix: creating a link in the app uses the same account rule as changing or removing one', () => {
+  const s = code(read('apis/journey_map/71_journey_architecture_journey_architecture_id_link_POST.xs'));
+  assert.ok(s.includes('($actor_account != 0 && $source_account == $actor_account)'));
+  assert.ok(s.includes('$architecture.owner_user == $auth.id || $same_account == true'));
+  assert.ok(s.indexOf('accessdenied') < s.indexOf('source_map does not belong'), 'access is decided before anything is said about the map');
+});
+
+test('story 08 fix: the published-link check covers every map of the account, one snapshot per map', () => {
+  const s = code(read(UNUSED));
+  assert.ok(s.includes('$db.journey_map.account_id == $scope_account'));
+  assert.ok(s.includes('output = ["id", "journey_map_id", "version_no"]'), 'newest version found without loading snapshots');
+  assert.ok(s.includes('$db.journey_map_version.id in $newest_ids'));
+});
+
+test('story 08 fix: an architecture delete still refuses a published link from OUTSIDE it, with E-DEL-003', () => {
+  const u = code(read(UNUSED));
+  assert.ok(u.includes('int ignore_sources_in_architecture_id?'));
+  assert.equal(u.split('$ignoring == false || ').length - 1, 2, 'both candidate loops leave out maps inside the architecture');
+  const a = code(read(ARCH_DELETE));
+  assert.ok(a.includes('$blocked_reason == "linked_by_published_version"'));
+  assert.ok(a.includes('E-DEL-003') && a.includes('Publish version'));
+  assert.ok(a.includes('error_code    : $reject_code'));
 });
 
 test('Opus review: the audit lists each orphan link and survives a failure in the check', () => {

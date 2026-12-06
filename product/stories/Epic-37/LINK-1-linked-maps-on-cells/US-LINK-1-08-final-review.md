@@ -1,6 +1,6 @@
 # US-LINK-1-08 — Final review by a higher model
 
-**Epic:** LINK-1 · **Size:** S · **Model:** **Fable 5.2** (else Opus 5.5) · **Status:** ✅ Review done (2026-12-06) — fixes wait for the founder
+**Epic:** LINK-1 · **Size:** S · **Model:** **Fable 5.2** (else Opus 5.5) · **Status:** ✅ Review done (2026-12-06); 3 Medium findings fixed, 10 small ones open
 **Depends on:** stories 00–07. **Read with:** `epic.md`, every story's Test Results.
 
 ## Description
@@ -111,3 +111,23 @@ Scenario: fixes wait
 - Maps with no architecture; soft-deleted maps as link targets (only reachable across architectures).
 - Whether endpoints 27/35 exist live (story 06 found no live DELETE for them).
 - The TOOLMAP-1 switch mode (decides how urgent finding 1 is).
+
+## Fixes after the review (2026-12-06, Fable 5.2)
+
+The founder said yes to the three Medium findings. Findings 4–13 are untouched.
+
+| # | Fix | Result | How |
+|---|---|---|---|
+| 1 | `update_link` and `unlink_map` bound to the same tool map as `link_map` (map 370), rows 49 and 50 in `ai_tool_map`. `get_link_tree` needs none: it is a read, and the tool-map rule checks writes only | ✅ live | `aim/tool_map_check` finds map 370 for `unlink_map`. A `tool_map.bound` event was logged |
+| 2 | Architecture delete (69) no longer skips the link check: it passes its own id, so links from INSIDE it are ignored and a published link from OUTSIDE it refuses the delete (E-DEL-003, names both maps). The published check in `journey/assert_map_unused` now covers every map of the ACCOUNT, not only the same architecture, and reads one snapshot per map (its newest version) | ✅ function live / ⏸ endpoint | Live on map 224 (linked from the published version of "item-turnaround", architecture 31): no ignore → named; ignore 31 → not named; ignore 45 → named. Map 403 (parent never published) → `ok: true`, 1 live link named. Endpoint 69 pushed but not called (it would delete a real architecture) |
+| 3 | One access rule for links: the owner, or anyone in the map's own account (never account 0). Reading (749) and creating in the app (71) now use it, matching change/remove (73, 74) and the AI tools | ✅ pushed / ⏸ not called as a teammate | Unit tests on the shape of both files. No second signed-in user was used |
+
+**Tests:** full unit suite 1721/1721 (6 new or changed in `links/linkDeletes.test.ts`), tsc clean.
+
+**Pushed:** function 170, endpoints 69, 71, 749 (helper compared the changed parts with live first: formatting differences only). Scratch function 681 created and deleted.
+
+**Good to know:**
+- The tool-map switch is on `report` for both surfaces, so nothing was being refused. Map 370 itself has no published version yet (`not_published`), which is true for `link_map` too: a person must press Publish version on it before the switch can go to enforce.
+- Endpoint 75 (the old link list) is still owner-only. The app reads links through 749, so teammates now see them; 75 was left alone.
+- A single-map delete is now also refused when a map in ANOTHER architecture of the account still names it in its newest published version, even with the live link already removed.
+- No frontend file changed: nothing to add to the next upload for these fixes.
