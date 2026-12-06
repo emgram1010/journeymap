@@ -143,7 +143,10 @@ function "journey/assert_map_unused" {
           value = $inbound_titles|join:", "
         }
 
-        // The newest published version of every OTHER map in the same architecture (links never leave one).
+        // The newest published version of every OTHER map that could name this one: every map in the same
+        // architecture (a parent may have removed its live link but not published again) AND every map with a live
+        // link into this one, wherever it sits (an Items cell's method can point at a map in another architecture;
+        // Opus review of story 06).
         db.get journey_map {
           field_name = "id"
           field_value = $input.journey_map_id
@@ -190,6 +193,26 @@ function "journey/assert_map_unused" {
           }
         }
 
+        foreach ($inbound_maps) {
+          each as $im2 {
+            array.push $arch_map_ids {
+              value = $im2.id
+            }
+
+            var $im2_key {
+              value = "m:" ~ ($im2.id|to_text)
+            }
+
+            var $im2_title {
+              value = $im2.title ?? ""
+            }
+
+            var.update $arch_titles {
+              value = $arch_titles|set:$im2_key:$im2_title
+            }
+          }
+        }
+
         db.query journey_map_version {
           where = $db.journey_map_version.journey_map_id in $arch_map_ids
           sort = {journey_map_version.version_no: "asc"}
@@ -217,8 +240,9 @@ function "journey/assert_map_unused" {
           value = $newest_by_map|values
         }
 
-        var $published_titles {
-          value = []
+        // Keyed by map, so a version with several links here names its map once.
+        var $published_set {
+          value = {}
         }
 
         foreach ($newest_versions) {
@@ -247,8 +271,8 @@ function "journey/assert_map_unused" {
 
                 conditional {
                   if ($sl_target == $input.journey_map_id) {
-                    array.push $published_titles {
-                      value = $nv_title
+                    var.update $published_set {
+                      value = $published_set|set:$nv_key:$nv_title
                     }
                   }
                 }
@@ -258,7 +282,7 @@ function "journey/assert_map_unused" {
         }
 
         var.update $published_link_names {
-          value = $published_titles|join:", "
+          value = ($published_set|values)|join:", "
         }
       }
     }

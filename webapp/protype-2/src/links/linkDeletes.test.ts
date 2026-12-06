@@ -147,6 +147,36 @@ test('the delete warning names several and counts the rest', () => {
   assert.ok(t.includes('3 more'), t);
 });
 
+test('a list the server cut short says "and other maps", never an inflated number (Opus review)', () => {
+  const t = mapDeleteLinkWarning(['A', 'B', 'C'], 3, true);
+  assert.ok(t.includes('and other maps'), t);
+  assert.ok(!/\d+ more/.test(t), t);
+});
+
+test('Opus review: a published link from a map in ANOTHER architecture is still checked (inbound maps join the version check)', () => {
+  const s = code(read(UNUSED));
+  assert.ok(/foreach \(\$inbound_maps\)[\s\S]*array\.push \$arch_map_ids/.test(s));
+  assert.ok(/\$published_set\|set:\$nv_key/.test(s), 'one name per map, not per link');
+});
+
+test('Opus review: an admin of the map\'s account can read its links (the delete confirm needs them)', () => {
+  const s = code(read('apis/journey_map/749_journey_map_journey_map_id_links_GET.xs'));
+  assert.ok(/\$actor\.role == "admin"/.test(s));
+  assert.ok(/\$model\.owner_user == \$auth\.id \|\| \$is_admin_here == true/.test(s));
+});
+
+test('Opus review: the audit lists each orphan link and survives a failure in the check', () => {
+  const s = code(read(AUDIT));
+  assert.ok(/try_catch/.test(s));
+  assert.ok(s.includes('"journey_link.orphan"'));
+});
+
+test('Opus review: the de-dupe moves links inside one transaction', () => {
+  const s = code(read(DEDUPE));
+  const tx = s.slice(s.lastIndexOf('db.transaction'));
+  assert.ok(/db\.patch journey_link/.test(tx) && /db\.del journey_link/.test(tx));
+});
+
 test('no parents means no warning', () => {
   assert.equal(mapDeleteLinkWarning([], 0), '');
 });

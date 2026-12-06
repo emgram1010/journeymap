@@ -239,14 +239,22 @@ export const DELETE_WARNING_NAMES = 3;
 
 /**
  * The extra sentence for a map delete confirm. Deleting the map removes every link INTO it (decision L-1), so the
- * person is told which maps lose a link. Empty when nothing links here. `total` is the server's real count.
+ * person is told which maps lose a link. Empty when nothing links here. `total` counts MAPS, not links. When the
+ * server cut its list short (`truncated`), the exact number of other maps is unknown, so it says "and other maps".
  */
-export const mapDeleteLinkWarning = (parentTitles: string[], total: number): string => {
+export const mapDeleteLinkWarning = (parentTitles: string[], total: number, truncated = false): string => {
   const names = parentTitles.map((t) => (t ?? '').trim()).filter((t) => t.length > 0);
   const count = Math.max(total, names.length);
   if (count === 0) return '';
   const shown = names.slice(0, DELETE_WARNING_NAMES).map((t) => `"${t}"`);
   const rest = count - shown.length;
-  const list = shown.length === 0 ? `${count} map${count === 1 ? '' : 's'}` : rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(', ');
-  return `${list} link${count === 1 && shown.length <= 1 ? 's' : ''} to this map. Those links will be removed; the maps themselves stay.`;
+  const list =
+    shown.length === 0
+      ? `${count} map${count === 1 ? '' : 's'}`
+      : truncated
+        ? `${shown.join(', ')} and other maps`
+        : rest > 0
+          ? `${shown.join(', ')} and ${rest} more`
+          : shown.join(', ');
+  return `${list} link${count === 1 && shown.length <= 1 && !truncated ? 's' : ''} to this map. Those links will be removed; the maps themselves stay.`;
 };

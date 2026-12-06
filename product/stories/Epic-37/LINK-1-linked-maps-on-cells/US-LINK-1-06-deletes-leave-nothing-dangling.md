@@ -137,3 +137,19 @@ Recommend an **Opus review pass** before story 07.
 - The frontend is not rebuilt or uploaded.
 
 **Recommend** an Opus review pass before story 07 (as the story says).
+
+## Opus review and fixes (2026-12-06, Opus 5.5)
+
+| # | Finding | Fix | Checked |
+|---|---|---|---|
+| 1 | Published check only looked in the same architecture; an Items-cell link can come from another architecture | `assert_map_unused` (170) also checks the newest published version of every map with a live link into this one | Pushed; unit test. No cross-architecture fixture exists live, so not exercised on real data |
+| 2 | Delete confirm note read endpoint 749, which was owner-only — an admin deleting someone else's map saw no warning | 749 now allows the owner **or** an admin of the map's account (same rule as the delete, 22) | Pushed; unit test. Not called over HTTP as an admin |
+| 3 | De-dupe (428) link moves not atomic | Link writes run in one `db.transaction`; counts taken in pass 1. Cell deletes stay outside it — a failure between leaves orphans the nightly audit reports | Pushed (parsed); not run (needs a real duplicate) |
+| 4 | Published names repeated per link ("A, A, A") | Keyed by map, one name each | Live: map 224 → "item-turnaround" once |
+| 5 | Audit counted orphans but listed none; a failure in the check would sink the whole audit | Each orphan is a `journey_link.orphan` finding (up to max_detail); check wrapped in `try_catch` | Live: audit ran, 20 links, 0 orphans |
+| 6 | "and N more" counted links, not maps | Counts unique maps; a cut-short list says "and other maps" | Unit test |
+| 7 | `delete_cell_links` header named endpoint 37 (not live) | Comment corrected | Pushed |
+
+- Unit: 1702/1702 pass, tsc clean (5 new tests in `linkDeletes.test.ts`).
+- Live: map 228 still names its 3 parents and is not blocked; map 224 still `has_jobs`.
+- Out of scope, noticed: the audit reports 747 older findings (cells/stages/lenses on deleted maps) — pre-existing, not from links.

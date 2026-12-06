@@ -400,12 +400,64 @@ function "ops/audit_integrity" {
     }
 
     // LINK-1 story 06: orphan links (source map, target map or source cell gone), by the one rule in ops/link_orphans.
-    function.run "ops/link_orphans" {
-      input = {}
-    } as $link_orphans
+    // Each orphan is listed like every other finding (up to max_detail). Wrapped so a failure here reports
+    // link_check_failed instead of losing the whole audit (Opus review).
+    var $link_orphan_count {
+      value = 0
+    }
+
+    var $links_checked {
+      value = 0
+    }
+
+    var $link_check_failed {
+      value = false
+    }
+
+    try_catch {
+      try {
+        group {
+          stack {
+            function.run "ops/link_orphans" {
+              input = {}
+            } as $link_orphans
+
+            var.update $link_orphan_count {
+              value = $link_orphans.orphan_count
+            }
+
+            var.update $links_checked {
+              value = $link_orphans.links_checked
+            }
+
+            foreach ($link_orphans.orphans) {
+              each as $lo {
+                var $lo_detail {
+                  value = "link " ~ ($lo.link_id|to_text) ~ ": source map " ~ ($lo.source_map|to_text) ~ ", target map " ~ ($lo.target_map|to_text) ~ ", source cell " ~ ($lo.source_cell|to_text) ~ " (one or more no longer exist)"
+                }
+
+                conditional {
+                  if (($findings|count) < $input.max_detail) {
+                    array.push $findings {
+                      value = {}|set:"check":"journey_link.orphan"|set:"entity_type":"journey_link"|set:"entity_id":$lo.link_id|set:"detail":$lo_detail
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      catch {
+        var.update $link_check_failed {
+          value = true
+        }
+      }
+    }
 
     var.update $finding_count {
-      value = $finding_count + $link_orphans.orphan_count
+      value = $finding_count + $link_orphan_count
     }
   }
 
@@ -421,14 +473,14 @@ function "ops/audit_integrity" {
       journey_stage_primary_actor_lens : $c_stage_owner
       journey_lens_journey_map         : $c_lens_map
       account_feature_flag_account_id  : $c_flag_account
-      journey_link_orphans             : $link_orphans.orphan_count
+      journey_link_orphans             : $link_orphan_count
     }
     rows_checked : {
       journey_cell        : ($cells|count)
       journey_stage       : ($stages|count)
       journey_lens        : ($lenses|count)
       account_feature_flag: ($flags|count)
-      journey_link        : $link_orphans.links_checked
+      journey_link        : $links_checked
     }
   }
 }

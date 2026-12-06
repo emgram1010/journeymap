@@ -408,7 +408,10 @@ query "journey_cell/dedupe_apply" verb=POST {
     // LINK-1 story 06 — a removed duplicate's links MOVE to the kept cell, so the cell keeps its links. A link the
     // kept cell already has (same target), or one an earlier removed duplicate already moved there, is dropped
     // instead, so (cell, target) stays unique. Pass 1 decides and records the answer on each row; pass 2 branches
-    // only on that row's own field (CLAUDE.md: never branch on a var updated in the same loop).
+    // only on that row's own field (CLAUDE.md: never branch on a var updated in the same loop). The counts are taken in
+    // pass 1, and pass 2's writes run in ONE transaction, so the links either all move or none do (Opus review). The
+    // cell deletes above are not in that transaction; a failure between the two leaves orphan links, which the nightly
+    // integrity audit reports and ops/clean_link_orphans removes.
     var $link_moves {
       value = []
     }
@@ -475,6 +478,18 @@ query "journey_cell/dedupe_apply" verb=POST {
                       value = {link_id: $lk.id, kept_id: $kept, drop: $drop_it}
                     }
 
+                    var $drop_n {
+                      value = $drop_it|to_int
+                    }
+
+                    var.update $links_dropped {
+                      value = $links_dropped + $drop_n
+                    }
+
+                    var.update $links_moved {
+                      value = $links_moved + 1 - $drop_n
+                    }
+
                     var.update $moved_keys {
                       value = $moved_keys|set:$move_key:true
                     }
@@ -485,29 +500,25 @@ query "journey_cell/dedupe_apply" verb=POST {
           }
         }
 
-        foreach ($link_moves) {
-          each as $mv {
-            conditional {
-              if ($mv.drop == true) {
-                db.del journey_link {
-                  field_name = "id"
-                  field_value = $mv.link_id
-                }
+        db.transaction {
+          stack {
+            foreach ($link_moves) {
+              each as $mv {
+                conditional {
+                  if ($mv.drop == true) {
+                    db.del journey_link {
+                      field_name = "id"
+                      field_value = $mv.link_id
+                    }
+                  }
 
-                var.update $links_dropped {
-                  value = $links_dropped + 1
-                }
-              }
-
-              else {
-                db.patch journey_link {
-                  field_name = "id"
-                  field_value = $mv.link_id
-                  data = {source_cell: $mv.kept_id}
-                } as $moved
-
-                var.update $links_moved {
-                  value = $links_moved + 1
+                  else {
+                    db.patch journey_link {
+                      field_name = "id"
+                      field_value = $mv.link_id
+                      data = {source_cell: $mv.kept_id}
+                    } as $moved
+                  }
                 }
               }
             }

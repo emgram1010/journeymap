@@ -17,8 +17,8 @@ export default function MapDeleteLinkNote({mapId, className}: {mapId: number; cl
         const titles = (answer.linked_from ?? []).map((e) => e.source_map_title ?? '');
         const unique = Array.from(new Set(titles.filter((t) => t.trim().length > 0)));
         const uniqueMaps = new Set((answer.linked_from ?? []).map((e) => e.source_map_id)).size;
-        const total = answer.linked_from_truncated ? Math.max(answer.linked_from_total, uniqueMaps) : uniqueMaps;
-        setText(mapDeleteLinkWarning(unique, total));
+        // linked_from_total counts LINKS (one map can have several), so it is never shown as a number of maps.
+        setText(mapDeleteLinkWarning(unique, uniqueMaps, Boolean(answer.linked_from_truncated)));
       })
       .catch(() => {
         if (live) setText('');
