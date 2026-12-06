@@ -14,8 +14,8 @@ test('UT-EXC-1-05: only exception links for the stage, any lens, one per target'
     ],
   };
   assert.deepEqual(exceptionLinksForStage(snapshot, 's2'), [
-    {stage_key: 's2', lens_key: 'description', target_map_id: 220},
-    {stage_key: 's2', lens_key: 'lens-2', target_map_id: 222},
+    {stage_key: 's2', lens_key: 'description', target_map_id: 220, label: ''},
+    {stage_key: 's2', lens_key: 'lens-2', target_map_id: 222, label: ''},
   ]);
 });
 

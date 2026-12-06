@@ -9,24 +9,34 @@
 // `sub_journey` is a method's how-to and never starts a job.
 //
 // `childTitle` is the one frontend copy of the title rule; the spawn
-// endpoint mirrors it. The snapshot's links carry no label (adding one
-// would change the version hash), so the backend passes the target map's
-// title; `linkLabel` exists for a caller that has one.
+// endpoint mirrors it. LINK-1 story 07: versions published since then carry
+// each link's label (frozen, not hashed — decision L-2), so the child is
+// named after the label; an older version has none and falls back to the
+// target map's title.
 
-export type SnapshotLink = {stage_key?: string; lens_key?: string; link_type?: string; target_map_id?: number};
-export type ExceptionLink = {stage_key: string; lens_key: string; target_map_id: number};
+export type SnapshotLink = {stage_key?: string; lens_key?: string; link_type?: string; target_map_id?: number; label?: string};
+export type ExceptionLink = {stage_key: string; lens_key: string; target_map_id: number; label: string};
 
 export const CHILD_TITLE_MAX = 120;
 
 export function exceptionLinksForStage(snapshot: {links?: SnapshotLink[] | null}, stageKey: string): ExceptionLink[] {
+  // One entry per target (first row wins its place); the LAST non-empty label in snapshot order names it — the
+  // same rule as exceptions/job_links and the spawn endpoint (610).
   const out: ExceptionLink[] = [];
-  const seen = new Set<number>();
+  const byTarget = new Map<number, ExceptionLink>();
   for (const l of snapshot.links ?? []) {
     if (l.link_type !== 'exception' || l.stage_key !== stageKey) continue;
     const target = l.target_map_id ?? 0;
-    if (!(target > 0) || seen.has(target)) continue;
-    seen.add(target);
-    out.push({stage_key: stageKey, lens_key: l.lens_key ?? '', target_map_id: target});
+    if (!(target > 0)) continue;
+    const label = (l.label ?? '').trim();
+    const existing = byTarget.get(target);
+    if (existing) {
+      if (label !== '') existing.label = label;
+      continue;
+    }
+    const entry = {stage_key: stageKey, lens_key: l.lens_key ?? '', target_map_id: target, label};
+    byTarget.set(target, entry);
+    out.push(entry);
   }
   return out;
 }

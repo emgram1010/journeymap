@@ -39,6 +39,7 @@ import {
   validateSheet,
   type SheetLine,
   type SheetState,
+  sendOptionName,
 } from './exceptionSheet';
 
 type Props = {
@@ -175,7 +176,7 @@ export default function ExceptionSendPanel({workItemId, workTaskId, variant, lin
   }
 
   const published = stepOptions.filter((o) => o.published);
-  const buttonLabel = published.length === 1 ? `Send to ${published[0].target_map_title}` : 'Send to…';
+  const buttonLabel = published.length === 1 ? `Send to ${sendOptionName(published[0])}` : 'Send to…';
 
   const openSheet = (forStep: number | null) => {
     const opts = forStep == null ? [] : optionsForStep(options, forStep);
@@ -323,7 +324,10 @@ export default function ExceptionSendPanel({workItemId, workTaskId, variant, lin
                       checked={sheet.targetMapId === o.target_map_id}
                       onChange={() => setSheet({...sheet, targetMapId: o.target_map_id})}
                     />
-                    <span className="min-w-0 flex-1">{o.target_map_title}</span>
+                    <span className="min-w-0 flex-1">
+                      {sendOptionName(o)}
+                      {sendOptionName(o) !== o.target_map_title && <span className="block text-xs text-zinc-500">{o.target_map_title}</span>}
+                    </span>
                     {!o.published && <span className="text-xs">not published yet</span>}
                   </label>
                 ))}

@@ -1,6 +1,6 @@
 # US-LINK-1-07 — Links reach the running work
 
-**Epic:** LINK-1 · **Size:** M · **Model:** **Opus 5.5** · **Status:** 📋 Not started
+**Epic:** LINK-1 · **Size:** M · **Model:** **Opus 5.5** · **Status:** ✅ Built and live (2026-12-06) — Opus review next
 **Depends on:** stories 01–06; decision L-2. **Read with:** `epic.md` §2 (snapshot and EXC-1 rows), `product/stories/phase-4/EPIC-PUB-1-publish-version.md`, `webapp/protype-2/src/exceptions/exceptionLinks.ts`.
 
 **Why Opus:** it changes what Publish version freezes. A mistake here changes stored hashes or what a running
@@ -106,6 +106,25 @@ Recommend an **Opus review pass**, then story 08.
 Offer `anti_journey` maps when a step is skipped or blocked. Needs a change to EXC-1 decision D-6, its own
 readiness rule, and the founder's decision on what "the actor left the path" starts.
 
-## Test Results
+## Test Results (2026-12-06, Opus 5.5)
 
-*(empty until built)*
+| ID | Result | How |
+|---|---|---|
+| T-LINK-07-1 | ✅ | Live: `pub/build_map_snapshot` on map 226 returns its link with `label: "Every gap is built with this process"` |
+| T-LINK-07-2 | ✅ | Live: `pub/canonical_hash` gives the SAME hash with and without the label key (`55669922…`). Unit: both hash files untouched; TS hash equal with/without label; pinned golden hashes pass unchanged |
+| T-LINK-07-3 | ✅ old / ⏸ new | Live: version 1 of map 224 verifies (`valid: true`, rates 6/6). No new version was published (no Publish version on real maps); its hash is equal with or without the label, shown above |
+| T-LINK-07-4 | ✅ | Live: `exceptions/job_links` on job 125 (old version, no label key) returns `link_label: ""` with no error. Unit: `exceptionLinksForStage` gives `label: ""` |
+| T-LINK-07-5 | ✅ unit / ⏸ live spawn | Send button and choice list show the label (map title under it); old versions show the map title. `childTitle`, job_links and endpoint 610 share one rule: last non-empty label in snapshot order, else the target title. 610 pushed; not spawned live (it would create a real child job) |
+| T-LINK-07-6 | ✅ | Live: the exact new block of `list_my_tasks`, run in a scratch function on jobs 125/126: 14 tasks; step s3 lists its exception link (`can_start_job: true`, "Moon bouncer repair", `missing: false`); every other step `links: []`. The tool itself needs a signed-in caller (debugTool: Access Denied), so it was not called end to end |
+| T-LINK-07-7 | ✅ by construction | `list_my_tasks` never queries `journey_link`; links come only from the job's pinned version (unit test checks this) |
+| T-LINK-07-8 | ✅ | Full unit suite 1715/1715 (PUB-1, EXC-1 included), tsc clean. One EXC-1 expectation updated: `exceptionLinksForStage` entries now carry `label` |
+
+**Pushed:** `pub/build_map_snapshot` (92), `exceptions/job_links` (260), endpoint 610, tool `list_my_tasks` (169), each after a drift check (only Xano formatting differences). Scratch functions 677/678 deleted.
+
+**Differs from the story:**
+- `list_my_tasks` has one copy (`ai/tool/list_my_tasks.xs`), not two.
+- `exceptions/exception_targets` not changed: it feeds readiness, which does not need the label.
+- Two rows of one stage linking the same target with different labels: the last non-empty label wins, in all three places.
+- Known edge: a target map with an empty title is reported `missing: true` (loose `== null`). Titles are required in the app.
+
+**Frontend:** goes into the next zip, after the mobile-friendly work merges (one upload).

@@ -274,6 +274,34 @@ query "work-task/{work_task_id}/exception" verb=POST {
       value = (($matching_links|count) > 0)
     }
 
+    // LINK-1 story 07: the link's label from the pinned version names the child job ("Order 12 · Customer
+    // ghosted"); an old version without labels falls back to the target map's title, as before. When two rows of
+    // the stage link the same target, the last non-empty label in snapshot order wins: the same rule as
+    // exceptions/job_links, so the button and the title agree.
+    var $label_pick {
+      value = {}
+    }
+
+    foreach ($matching_links) {
+      each as $ml {
+        var $ml_label {
+          value = $ml.label ?? ""
+        }
+
+        conditional {
+          if ($ml_label != "") {
+            var.update $label_pick {
+              value = $label_pick|set:"l":$ml_label
+            }
+          }
+        }
+      }
+    }
+
+    var $link_label {
+      value = ($label_pick|get:"l":"") ?? ""
+    }
+
     var $stage_label {
       value = $task.stage_key
     }
@@ -646,8 +674,12 @@ query "work-task/{work_task_id}/exception" verb=POST {
       }
     }
 
+    var $title_name {
+      value = (($link_label|trim) != "") ? ($link_label|trim) : ($target_title|trim)
+    }
+
     var $title_base {
-      value = ($job.title|trim) ~ " · " ~ ($target_title|trim)
+      value = ($job.title|trim) ~ " · " ~ $title_name
     }
 
     var $title_room {

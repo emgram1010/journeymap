@@ -26,6 +26,14 @@ export interface SendOption {
   target_map_id: number;
   target_map_title: string;
   published: boolean;
+  /** LINK-1 story 07: the link's label from the job's version ("Customer ghosted"); empty on older versions. */
+  link_label?: string;
+}
+
+/** What a send choice is called: the link's label when the version has one, else the target map's title. */
+export function sendOptionName(o: SendOption): string {
+  const label = (o.link_label ?? '').trim();
+  return label !== '' ? label : o.target_map_title;
 }
 
 /** One of the job's order lines, as the sheet shows it. */

@@ -46,6 +46,8 @@ export interface SnapshotLink {
   lens_key: string;
   link_type: string;
   target_map_id: number;
+  /** LINK-1 story 07 (decision L-2): frozen for display, deliberately NOT hashed. Absent on older versions. */
+  label?: string;
 }
 
 /** RATE-1 (schema v2) — how one stage's time scales, from the Items row. */

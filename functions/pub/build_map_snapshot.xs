@@ -472,6 +472,14 @@ function "pub/build_map_snapshot" {
           value = $cell_location_by_id|get:$link_cell_key:null
         }
 
+        // LINK-1 story 07 (decision L-2): the label travels with the version so running work can show it, but it
+        // is NOT part of the version hash (pub/canonical_hash and versionHash.ts build the hash field by field and
+        // do not read it). A label-only rename therefore shows no unpublished change; the next Publish version
+        // carries the new label.
+        var $link_label {
+          value = $link_row.label ?? ""
+        }
+
         conditional {
           if ($link_location != null) {
             array.push $links {
@@ -480,6 +488,7 @@ function "pub/build_map_snapshot" {
                 lens_key     : $link_location.lens_key
                 link_type    : $link_row.link_type ?? ""
                 target_map_id: $link_row.target_map ?? 0
+                label        : $link_label
               }
             }
           }

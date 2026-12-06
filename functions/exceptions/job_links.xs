@@ -306,14 +306,49 @@ function "exceptions/job_links" {
       value = []
     }
 
+    // LINK-1 story 07: the link's label from the pinned version, one per (stage, target). When two rows of a
+    // stage link the same target, the LAST non-empty label in snapshot order wins: the same rule as the spawn
+    // endpoint (610), so the button and the child job's title always agree. An old version has no label key.
+    var $label_by_stage_target {
+      value = {}
+    }
+
+    foreach ($exc_links) {
+      each as $lb {
+        var $lb_label {
+          value = $lb.label ?? ""
+        }
+
+        var $lb_key {
+          value = "k:" ~ ($lb.stage_key ?? "") ~ "::" ~ ($lb.target_map_id|to_text)
+        }
+
+        conditional {
+          if ($lb_label != "") {
+            var.update $label_by_stage_target {
+              value = $label_by_stage_target|set:$lb_key:$lb_label
+            }
+          }
+        }
+      }
+    }
+
     foreach ($own_tasks) {
       each as $ot {
         foreach ($exc_links) {
           each as $el {
+            var $el_key {
+              value = "k:" ~ ($el.stage_key ?? "") ~ "::" ~ ($el.target_map_id|to_text)
+            }
+
+            var $el_label {
+              value = ($label_by_stage_target|get:$el_key:null) ?? ""
+            }
+
             conditional {
               if ($el.stage_key == $ot.stage_key) {
                 array.push $send_rows {
-                  value = {work_task_id: $ot.id, stage_key: $ot.stage_key, target_map_id: $el.target_map_id}
+                  value = {work_task_id: $ot.id, stage_key: $ot.stage_key, target_map_id: $el.target_map_id, link_label: $el_label}
                 }
               }
             }
@@ -385,6 +420,7 @@ function "exceptions/job_links" {
                 target_map_id   : $sm.target_map_id
                 target_map_title: $sm_title
                 published       : $sm_published
+                link_label      : $sm.link_label
               }
             }
           }

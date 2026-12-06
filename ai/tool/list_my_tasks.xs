@@ -4,8 +4,14 @@
 // perform/collect_published_items). Nobody else's tasks, no draft days, no other business.
 // The business filter is done by constraining the queries (maps of the pinned business -> their
 // versions -> their jobs -> the tasks), never by an `if` inside a loop (CLAUDE.md).
+//
+// LINK-1 story 07 — each task also carries its stage's links, from the job's PINNED version (never the live map:
+// a link removed after the job started is still listed). Every link type is listed for reading; only an
+// exception link can start a job (can_start_job, decided once below). One snapshot read per distinct version,
+// then a lookup keyed "v:<version>::<stage>". The target's title is read live for display only; a target that
+// no longer exists comes back with missing = true, never an error.
 tool list_my_tasks {
-  instructions = "List the tasks assigned to you on published days, for one date (default: today), in this business: work_task_id, the job, the stage, and the status (not_started, in_progress, blocked, done, skipped). Use record_my_task_event to start, finish, block or skip one. You never see or touch another person's tasks. From an outside assistant, pass journey_architecture_id."
+  instructions = "List the tasks assigned to you on published days, for one date (default: today), in this business: work_task_id, the job, the stage, the status (not_started, in_progress, blocked, done, skipped), and the step's links (exceptions, sub-journeys, anti-journeys) from the job's published version — only links with can_start_job true can take work. Use record_my_task_event to start, finish, block or skip one. You never see or touch another person's tasks. From an outside assistant, pass journey_architecture_id."
 
   input {
     text date? filters=trim {
@@ -144,7 +150,7 @@ tool list_my_tasks {
     db.query work_item {
       where = $db.work_item.journey_map_version_id in $version_ids && $db.work_item.account_id == $cop1_gate.account_id
       return = {type: "list"}
-      output = ["id", "title"]
+      output = ["id", "title", "journey_map_version_id"]
     } as $jobs
 
     var $job_ids {
@@ -152,6 +158,10 @@ tool list_my_tasks {
     }
 
     var $job_titles {
+      value = {}
+    }
+
+    var $job_versions {
       value = {}
     }
 
@@ -168,6 +178,10 @@ tool list_my_tasks {
         var.update $job_titles {
           value = $job_titles|set:$jkey:$j.title
         }
+
+        var.update $job_versions {
+          value = $job_versions|set:$jkey:$j.journey_map_version_id
+        }
       }
     }
 
@@ -177,6 +191,159 @@ tool list_my_tasks {
       return = {type: "list"}
       output = ["id", "work_item_id", "stage_key", "lens_key", "status"]
     } as $mine
+
+    // ── LINK-1 story 07: the links of each task's stage, from its job's pinned version ──
+    var $pinned_ids {
+      value = [-1]
+    }
+
+    foreach ($mine) {
+      each as $pm {
+        var $pm_key {
+          value = "j" ~ ($pm.work_item_id|to_text)
+        }
+
+        var $pm_version {
+          value = ($job_versions|get:$pm_key:null) ?? 0
+        }
+
+        array.push $pinned_ids {
+          value = $pm_version
+        }
+      }
+    }
+
+    db.query journey_map_version {
+      where = $db.journey_map_version.id in $pinned_ids
+      return = {type: "list"}
+      output = ["id", "snapshot"]
+    } as $pinned_versions
+
+    var $target_ids {
+      value = [-1]
+    }
+
+    foreach ($pinned_versions) {
+      each as $pv {
+        var $pv_snapshot {
+          value = $pv.snapshot ?? {}
+        }
+
+        foreach (($pv_snapshot|get:"links":null) ?? []) {
+          each as $pl {
+            var $pl_target {
+              value = $pl.target_map_id ?? 0
+            }
+
+            array.push $target_ids {
+              value = $pl_target
+            }
+          }
+        }
+      }
+    }
+
+    db.query journey_map {
+      where = $db.journey_map.id in $target_ids
+      return = {type: "list"}
+      output = ["id", "title"]
+    } as $targets
+
+    var $target_titles {
+      value = {}
+    }
+
+    foreach ($targets) {
+      each as $tm {
+        var $tm_key {
+          value = "m:" ~ ($tm.id|to_text)
+        }
+
+        var $tm_title {
+          value = $tm.title ?? ""
+        }
+
+        var.update $target_titles {
+          value = $target_titles|set:$tm_key:$tm_title
+        }
+      }
+    }
+
+    var $links_by_stage {
+      value = {}
+    }
+
+    foreach ($pinned_versions) {
+      each as $lv {
+        var $lv_snapshot {
+          value = $lv.snapshot ?? {}
+        }
+
+        var $lv_id_text {
+          value = $lv.id|to_text
+        }
+
+        foreach (($lv_snapshot|get:"links":null) ?? []) {
+          each as $sl {
+            var $sl_stage {
+              value = $sl.stage_key ?? ""
+            }
+
+            var $sl_type {
+              value = $sl.link_type ?? ""
+            }
+
+            var $sl_target {
+              value = $sl.target_map_id ?? 0
+            }
+
+            var $sl_lens {
+              value = $sl.lens_key ?? ""
+            }
+
+            var $sl_label {
+              value = $sl.label ?? ""
+            }
+
+            var $sl_title_key {
+              value = "m:" ~ ($sl_target|to_text)
+            }
+
+            var $sl_title_raw {
+              value = $target_titles|get:$sl_title_key:null
+            }
+
+            var $sl_missing {
+              value = $sl_title_raw == null
+            }
+
+            var $sl_title {
+              value = $sl_title_raw ?? ""
+            }
+
+            var $sl_can_start {
+              value = $sl_type == "exception"
+            }
+
+            var $sl_key {
+              value = "v:" ~ $lv_id_text ~ "::" ~ $sl_stage
+            }
+
+            var $sl_list {
+              value = ($links_by_stage|get:$sl_key:null) ?? []
+            }
+
+            array.push $sl_list {
+              value = {link_type: $sl_type, label: $sl_label, lens_key: $sl_lens, target_map_id: $sl_target, target_map_title: $sl_title, missing: $sl_missing, can_start_job: $sl_can_start}
+            }
+
+            var.update $links_by_stage {
+              value = $links_by_stage|set:$sl_key:$sl_list
+            }
+          }
+        }
+      }
+    }
 
     var $rows {
       value = []
@@ -188,6 +355,18 @@ tool list_my_tasks {
           value = "j" ~ ($t.work_item_id|to_text)
         }
 
+        var $t_version {
+          value = ($job_versions|get:$tk:null) ?? 0
+        }
+
+        var $t_links_key {
+          value = "v:" ~ ($t_version|to_text) ~ "::" ~ ($t.stage_key ?? "")
+        }
+
+        var $t_links {
+          value = ($links_by_stage|get:$t_links_key:null) ?? []
+        }
+
         array.push $rows {
           value = {
             work_task_id: $t.id
@@ -196,6 +375,7 @@ tool list_my_tasks {
             stage_key   : $t.stage_key
             lens_key    : $t.lens_key
             status      : $t.status
+            links       : $t_links
           }
         }
       }
