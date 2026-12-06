@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Plus, Trash2, MoreHorizontal, Pencil, X, Check, RotateCcw, Search, Copy} from 'lucide-react';
+import MapDeleteLinkNote from './links/MapDeleteLinkNote';
 import {
   listScenarios,
   cloneScenario,
@@ -285,6 +286,7 @@ export default function ScenariosTab({archId, onOpenScenario, onCreateBlank, onC
           <div className="bg-white rounded-2xl shadow-xl p-6 w-72" onClick={(e) => e.stopPropagation()}>
             <p className="text-sm font-semibold text-zinc-900 mb-1">Delete scenario?</p>
             <p className="text-xs text-zinc-500 mb-4">This cannot be undone.</p>
+            <MapDeleteLinkNote mapId={confirmDeleteId} className="text-xs text-amber-700 mb-4" />
             <div className="flex gap-2">
               <button onClick={() => void handleDelete(confirmDeleteId)}
                 className="flex-1 py-2 bg-rose-600 text-white text-xs font-semibold rounded-lg hover:bg-rose-700">Delete</button>

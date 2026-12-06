@@ -148,10 +148,23 @@ function "journey/remove_lens" {
       return = {type: "list"}
     } as $orphaned_contracts
 
+    // LINK-1 story 06: a cell's links go with the cell, in the same transaction.
+    var $links_removed {
+      value = 0
+    }
+
     db.transaction {
       stack {
         foreach ($lens_cells) {
           each as $cell {
+            function.run "journey/delete_cell_links" {
+              input = {journey_cell_id: $cell.id}
+            } as $cell_links_gone
+
+            var.update $links_removed {
+              value = $links_removed + $cell_links_gone.removed_count
+            }
+
             // REQ-1: a step's needs go with the step.
             function.run "req/delete_cell_needs" {
               input = {journey_cell_id: $cell.id}
@@ -178,6 +191,14 @@ function "journey/remove_lens" {
           field_name = "id"
           field_value = $input.journey_lens_id
         }
+      }
+    }
+
+    conditional {
+      if ($links_removed > 0) {
+        function.run "ops/log_event" {
+          input = {feature: "LINK-1", step: "link.removed_with_row", outcome: "success", severity: "info", user_id: $input.user_id, account_id: $input.account_id, entity_type: "journey_map", entity_id: $journey_lens.journey_map, correlation_id: "", error_code: "", duration_ms: 0, message: "Links removed with the row their cells were in.", metadata: {row_id: $input.journey_lens_id, links_removed: $links_removed}}
+        } as $_links_logged
       }
     }
 
@@ -244,6 +265,7 @@ function "journey/remove_lens" {
   response = {
     lens                   : $journey_lens
     deleted_cell_count     : $lens_cells|count
+    links_removed          : $links_removed
     cleared_stage_contracts: $orphaned_contracts|count
     journey_map_updated_at : $journey_map_touch.updated_at
     reordered_count        : $resequenced.count

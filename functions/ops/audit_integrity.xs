@@ -398,6 +398,15 @@ function "ops/audit_integrity" {
         }
       }
     }
+
+    // LINK-1 story 06: orphan links (source map, target map or source cell gone), by the one rule in ops/link_orphans.
+    function.run "ops/link_orphans" {
+      input = {}
+    } as $link_orphans
+
+    var.update $finding_count {
+      value = $finding_count + $link_orphans.orphan_count
+    }
   }
 
   response = {
@@ -412,12 +421,14 @@ function "ops/audit_integrity" {
       journey_stage_primary_actor_lens : $c_stage_owner
       journey_lens_journey_map         : $c_lens_map
       account_feature_flag_account_id  : $c_flag_account
+      journey_link_orphans             : $link_orphans.orphan_count
     }
     rows_checked : {
       journey_cell        : ($cells|count)
       journey_stage       : ($stages|count)
       journey_lens        : ($lenses|count)
       account_feature_flag: ($flags|count)
+      journey_link        : $link_orphans.links_checked
     }
   }
 }

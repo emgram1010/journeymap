@@ -103,8 +103,9 @@ query "journey_architecture/{journey_architecture_id}" verb=DELETE {
 
     foreach ($maps) {
       each as $m {
+        // LINK-1 story 06: links inside the architecture never block; they all go with it.
         function.run "journey/assert_map_unused" {
-          input = {journey_map_id: $m.id}
+          input = {journey_map_id: $m.id, skip_link_check: true}
         } as $u
 
         array.push $usage_checks {

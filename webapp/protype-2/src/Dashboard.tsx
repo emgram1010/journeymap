@@ -12,6 +12,7 @@ import {
 } from './xano';
 import { useAuth } from './AuthContext';
 import { MapTagChips, TagFilterBar, useMapTags, type MapTagsState } from './tags/MapTags';
+import MapDeleteLinkNote from './links/MapDeleteLinkNote';
 import { filterByTag } from './tags/tagModel';
 
 function relativeTime(value: string | number | null | undefined): string {
@@ -138,6 +139,7 @@ function MapTile({ map, onOpen, onRename, onDelete, onArchive, tagState }: MapTi
               <div className="absolute right-0 top-7 z-20 w-52 bg-white border border-zinc-200 rounded-lg shadow-lg p-3 text-xs">
                 <p className="font-semibold text-zinc-800 mb-1">Delete "{map.title.slice(0, 20)}{map.title.length > 20 ? '…' : ''}"?</p>
                 <p className="text-zinc-500 mb-3 leading-snug">This will permanently remove the map and all its data.</p>
+                <MapDeleteLinkNote mapId={map.id} className="text-amber-700 mb-3 leading-snug" />
                 <div className="flex gap-2">
                   <button className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded bg-rose-600 text-white font-semibold hover:bg-rose-700 transition" onClick={() => { onDelete(); setMenuOpen(false); setConfirmDelete(false); }}>
                     <Trash2 className="w-3 h-3" /> Delete

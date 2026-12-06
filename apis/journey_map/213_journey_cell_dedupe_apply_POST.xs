@@ -404,7 +404,126 @@ query "journey_cell/dedupe_apply" verb=POST {
         }
       }
     }
-  
+
+    // LINK-1 story 06 — a removed duplicate's links MOVE to the kept cell, so the cell keeps its links. A link the
+    // kept cell already has (same target), or one an earlier removed duplicate already moved there, is dropped
+    // instead, so (cell, target) stays unique. Pass 1 decides and records the answer on each row; pass 2 branches
+    // only on that row's own field (CLAUDE.md: never branch on a var updated in the same loop).
+    var $link_moves {
+      value = []
+    }
+
+    var $moved_keys {
+      value = {}
+    }
+
+    var $links_moved {
+      value = 0
+    }
+
+    var $links_dropped {
+      value = 0
+    }
+
+    conditional {
+      if ($input.dry_run == false) {
+        foreach ($planned) {
+          each as $p {
+            var $kept {
+              value = $p.kept_id
+            }
+
+            foreach ($p.removed_ids) {
+              each as $rid {
+                db.query journey_link {
+                  where = $db.journey_link.source_cell == $rid
+                  return = {type: "list"}
+                } as $lost_links
+
+                foreach ($lost_links) {
+                  each as $lk {
+                    var $lk_target {
+                      value = $lk.target_map
+                    }
+
+                    db.query journey_link {
+                      where = $db.journey_link.source_cell == $kept && $db.journey_link.target_map == $lk_target
+                      return = {type: "count"}
+                    } as $kept_has
+
+                    var $kept_text {
+                      value = $kept|to_text
+                    }
+
+                    var $target_text {
+                      value = $lk_target|to_text
+                    }
+
+                    var $move_key {
+                      value = "k:" ~ $kept_text ~ "::" ~ $target_text
+                    }
+
+                    var $already_moved {
+                      value = $moved_keys|get:$move_key:null
+                    }
+
+                    var $drop_it {
+                      value = $kept_has > 0 || $already_moved != null
+                    }
+
+                    array.push $link_moves {
+                      value = {link_id: $lk.id, kept_id: $kept, drop: $drop_it}
+                    }
+
+                    var.update $moved_keys {
+                      value = $moved_keys|set:$move_key:true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        foreach ($link_moves) {
+          each as $mv {
+            conditional {
+              if ($mv.drop == true) {
+                db.del journey_link {
+                  field_name = "id"
+                  field_value = $mv.link_id
+                }
+
+                var.update $links_dropped {
+                  value = $links_dropped + 1
+                }
+              }
+
+              else {
+                db.patch journey_link {
+                  field_name = "id"
+                  field_value = $mv.link_id
+                  data = {source_cell: $mv.kept_id}
+                } as $moved
+
+                var.update $links_moved {
+                  value = $links_moved + 1
+                }
+              }
+            }
+          }
+        }
+
+        conditional {
+          if (($link_moves|count) > 0) {
+            function.run "ops/log_event" {
+              input = {feature: "LINK-1", step: "link.moved_with_dedupe", outcome: "success", severity: "info", user_id: $auth.id, account_id: 0, entity_type: "journey_link", entity_id: 0, correlation_id: "", error_code: "", duration_ms: 0, message: "Links on removed duplicate cells were moved to the kept cell.", metadata: {moved: $links_moved, dropped: $links_dropped}}
+            } as $_moves_logged
+          }
+        }
+      }
+    }
+
     var $mode_label {
       value = "applied"
     }
@@ -422,6 +541,8 @@ query "journey_cell/dedupe_apply" verb=POST {
     mode             : $mode_label
     groups_processed : $keys_with_dupes|count
     rows_deleted     : $deleted_count
+    links_moved      : $links_moved
+    links_dropped    : $links_dropped
     planned_deletions: $planned
     ambiguous_groups : $ambiguous
     ran_at           : "now"

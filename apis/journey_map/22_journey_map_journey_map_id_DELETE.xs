@@ -23,6 +23,9 @@
 // else only their own, and the refusal says who can (E-DEL-002).
 // The dependency check above still applies to admins.
 //
+// LINK-1 story 06 — a live link from another map does not block; it goes with the cascade and is logged as
+// link.removed_with_map. A newest PUBLISHED version of another map that links here refuses with E-DEL-003.
+//
 // US-DEL-1-03 — THE MAP'S CONTENT GOES WITH IT, via
 // `journey/delete_map_cascade` (also shared with api 69). Deleting
 // the map row alone is what produced 583 orphaned cells, 78 lenses
@@ -80,8 +83,13 @@ query "journey_map/{journey_map_id}" verb=DELETE {
     }
 
     function.run "journey/assert_map_unused" {
-      input = {journey_map_id: $input.journey_map_id}
+      input = {journey_map_id: $input.journey_map_id, skip_link_check: false}
     } as $usage
+
+    // LINK-1 story 06: each refusal reason carries its own code.
+    var $reject_code {
+      value = "E-DEL-001"
+    }
 
     var $reject_msg {
       value = ""
@@ -112,6 +120,18 @@ query "journey_map/{journey_map_id}" verb=DELETE {
     }
 
     conditional {
+      if ($usage.reason == "linked_by_published_version") {
+        var.update $reject_msg {
+          value = "The published version of '" ~ $usage.blocker_name ~ "' links to this map, so work could still start from it. Remove that link, press Publish version on that map, then delete this one. (E-DEL-003)"
+        }
+
+        var.update $reject_code {
+          value = "E-DEL-003"
+        }
+      }
+    }
+
+    conditional {
       if ($usage.ok == false) {
         function.run "ops/log_event" {
           input = {
@@ -124,7 +144,7 @@ query "journey_map/{journey_map_id}" verb=DELETE {
             entity_type   : "journey_map"
             entity_id     : $input.journey_map_id
             correlation_id: $input.correlation_id
-            error_code    : "E-DEL-001"
+            error_code    : $reject_code
             message       : "Map delete refused — something depends on it."
             metadata      : {
               reason        : $usage.reason
@@ -132,6 +152,7 @@ query "journey_map/{journey_map_id}" verb=DELETE {
               plan_count    : $usage.plan_count
               template_count: $usage.template_count
               job_count     : $usage.job_count
+              published_link_names: $usage.published_link_names
             }
           }
         }
@@ -146,6 +167,15 @@ query "journey_map/{journey_map_id}" verb=DELETE {
     function.run "journey/delete_map_cascade" {
       input = {journey_map_id: $input.journey_map_id}
     } as $removed
+
+    // LINK-1 story 06: the cascade removed every link to and from this map; say which maps lost one.
+    conditional {
+      if ($removed.links_deleted > 0) {
+        function.run "ops/log_event" {
+          input = {feature: "LINK-1", step: "link.removed_with_map", outcome: "success", severity: "info", user_id: $auth.id, account_id: $account_id, entity_type: "journey_map", entity_id: $input.journey_map_id, correlation_id: $input.correlation_id, error_code: "", duration_ms: 0, message: "Links removed with the map they started from or pointed at.", metadata: {links_deleted: $removed.links_deleted, inbound_count: $usage.linked_from_count, inbound_from: $usage.linked_from_names}}
+        } as $_links_logged
+      }
+    }
 
     function.run "ops/log_event" {
       input = {
@@ -168,5 +198,5 @@ query "journey_map/{journey_map_id}" verb=DELETE {
     }
   }
 
-  response = {deleted: true, id: $input.journey_map_id, removed: $removed}
+  response = {deleted: true, id: $input.journey_map_id, removed: $removed, links_removed_from: $usage.linked_from_names}
 }

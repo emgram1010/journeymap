@@ -231,3 +231,22 @@ export const panelLinkRules = (l: CellLink, canEditMap: boolean): PanelLinkRules
 
 export const removeConfirmText = (sourceTitle: string, targetTitle: string): string =>
   `Remove the link from "${sourceTitle}" to "${targetTitle}"? Neither map is deleted; only the link goes.`;
+
+// ── LINK-1 story 06: the map delete confirm names the maps that link here ──
+
+/** How many parent maps the confirm names before it says "and N more". */
+export const DELETE_WARNING_NAMES = 3;
+
+/**
+ * The extra sentence for a map delete confirm. Deleting the map removes every link INTO it (decision L-1), so the
+ * person is told which maps lose a link. Empty when nothing links here. `total` is the server's real count.
+ */
+export const mapDeleteLinkWarning = (parentTitles: string[], total: number): string => {
+  const names = parentTitles.map((t) => (t ?? '').trim()).filter((t) => t.length > 0);
+  const count = Math.max(total, names.length);
+  if (count === 0) return '';
+  const shown = names.slice(0, DELETE_WARNING_NAMES).map((t) => `"${t}"`);
+  const rest = count - shown.length;
+  const list = shown.length === 0 ? `${count} map${count === 1 ? '' : 's'}` : rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(', ');
+  return `${list} link${count === 1 && shown.length <= 1 ? 's' : ''} to this map. Those links will be removed; the maps themselves stay.`;
+};

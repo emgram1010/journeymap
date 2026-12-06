@@ -1,6 +1,6 @@
 # US-LINK-1-06 — Deletes leave nothing dangling
 
-**Epic:** LINK-1 · **Size:** M · **Model:** **Opus 5.5** · **Status:** 📋 Not started
+**Epic:** LINK-1 · **Size:** M · **Model:** **Opus 5.5** · **Status:** ✅ Built (unique index pending founder's yes)
 **Depends on:** stories 01–03; decision L-1. **Read with:** `epic.md` §3 (G-5, G-6), `functions/journey/delete_map_cascade.xs`, `assert_map_unused.xs`.
 
 **Why Opus:** this story changes delete paths, a rule two callers share, and a check that protects work in flight.
@@ -105,6 +105,35 @@ Scenario: nothing else is deleted
 
 Recommend an **Opus review pass** before story 07.
 
-## Test Results
+## Test Results (2026-12-06, Opus 5.5)
 
-*(empty until built)*
+**Built and live (workspace 1)**
+- **Map delete (endpoint 22) and the one "in use" rule (`journey/assert_map_unused`, 170):** live links into the map no longer go unnoticed. The rule returns how many and which maps link in, the delete removes them, and the event `link.removed_with_map` records it. If the newest published version of another map in the same architecture links in, the delete is refused with **E-DEL-003**, naming that map and saying to remove the link and press Publish version first.
+- **Architecture delete (69):** passes `skip_link_check: true`, so links inside it never block; otherwise unchanged.
+- **Stage and row removal (`remove_stage` 196, `remove_lens` 197):** a cell's links are removed by one shared helper (`journey/delete_cell_links`, new, 672) inside the same transaction as the cell. Events `link.removed_with_stage` / `link.removed_with_row`.
+- **De-dupe (live endpoint 428; local file is named 213):** a removed duplicate's links move to the kept cell; one the kept cell already has is dropped. Event `link.moved_with_dedupe`.
+- **Orphans:** `ops/link_orphans` (new, 673) is the one rule; the nightly integrity audit (`ops/audit_integrity`, 80) adds its count (`journey_link_orphans`) so it reaches the Health page. `ops/clean_link_orphans` (new, 674) is a dry run unless `dry_run: false` and `confirm: true`.
+- **App:** the three map delete confirms (Dashboard, architecture page, scenarios) name the maps that link in and say those links will be removed (`MapDeleteLinkNote`).
+- **Catalogs:** E-DEL-003 added to both.
+
+**Tests**
+- `links/linkDeletes.test.ts`: 17 tests, written first and run red (failed to load), then green.
+- `npm test`: 1697 of 1697. `tsc --noEmit` clean.
+- **Live, on real data:**
+  - T-LINK-06-1: map 403 → ok, `linked_from_names` "TEST — happy path (delete me)". Map 228 → ok, names its 3 parents. Map 224 → the published version of "item-turnaround" is found (`published_link_names`); the refusal reason is `has_jobs` because jobs are checked first. With `skip_link_check: true` the link fields are empty.
+  - T-LINK-06-4: a throwaway map (404) with two linked cells: removing the stage removed 1 link (2 → 1), removing the row removed the other (1 → 0). The map was then deleted.
+  - T-LINK-06-6: `ops/link_orphans` on live data: 20 links checked, 0 orphans, before and after the test.
+  - The scratch function was deleted.
+
+**Differences from the story**
+- **There is no single-cell delete endpoint live.** The local file `37_journey_cell_journey_cell_id_DELETE.xs` is stale (group 4 has no journey_cell DELETE), so it was left unchanged. Cells are only removed through stage, row, map and de-dupe, all covered.
+- **The unique index on journey_link (source_cell, target_map) is NOT added.** It is "ask first, clone first". Story 00 found no duplicates, so it can be built. Until it is, T-LINK-06-7 (two creates at once) is not protected.
+- Old orphans: none exist today, so the one-time cleanup has nothing to remove and was not run for real.
+- The live `ops/audit_integrity` description is now doubled (its file has both a header comment and a `description` line, the known CLAUDE.md pattern). Harmless.
+
+**Not tested**
+- E-DEL-003 as the refusal reason end to end: no map on live data has a published inbound link without also having jobs or a plan. The rule's order is plain in code; the detection itself was proven on map 224.
+- The de-dupe move live (it deletes cells across accounts; not run). The delete confirm note in the browser. T-LINK-06-7 (needs the index). `workflow_tests` and Playwright not re-run.
+- The frontend is not rebuilt or uploaded.
+
+**Recommend** an Opus review pass before story 07 (as the story says).

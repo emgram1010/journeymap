@@ -13,6 +13,9 @@
 // change the endpoint's behaviour inside a refactor. Tightening that endpoint
 // is ISSUES-BACKLOG #7 and belongs in its own change.
 //
+// LINK-1 story 06: the cells' links go with them (journey/delete_cell_links, same transaction), logged as
+// link.removed_with_stage.
+//
 // THE CASCADE DELETES EACH CELL BY ITS OWN id, INSIDE A TRANSACTION. db.del
 // with field_name/field_value removes only the FIRST match (CLAUDE.md), so a
 // "delete where stage = X" cascade would orphan every cell after the first and
@@ -137,10 +140,23 @@ function "journey/remove_stage" {
       return = {type: "list"}
     } as $stage_cells
 
+    // LINK-1 story 06: a cell's links go with the cell, in the same transaction.
+    var $links_removed {
+      value = 0
+    }
+
     db.transaction {
       stack {
         foreach ($stage_cells) {
           each as $cell {
+            function.run "journey/delete_cell_links" {
+              input = {journey_cell_id: $cell.id}
+            } as $cell_links_gone
+
+            var.update $links_removed {
+              value = $links_removed + $cell_links_gone.removed_count
+            }
+
             // REQ-1: a step's needs go with the step.
             function.run "req/delete_cell_needs" {
               input = {journey_cell_id: $cell.id}
@@ -157,6 +173,14 @@ function "journey/remove_stage" {
           field_name = "id"
           field_value = $input.journey_stage_id
         }
+      }
+    }
+
+    conditional {
+      if ($links_removed > 0) {
+        function.run "ops/log_event" {
+          input = {feature: "LINK-1", step: "link.removed_with_stage", outcome: "success", severity: "info", user_id: $input.user_id, account_id: $input.account_id, entity_type: "journey_map", entity_id: $journey_stage.journey_map, correlation_id: "", error_code: "", duration_ms: 0, message: "Links removed with the stage their cells were in.", metadata: {stage_id: $input.journey_stage_id, links_removed: $links_removed}}
+        } as $_links_logged
       }
     }
 
@@ -210,6 +234,7 @@ function "journey/remove_stage" {
   response = {
     stage                 : $journey_stage
     deleted_cell_count    : $stage_cells|count
+    links_removed         : $links_removed
     journey_map_updated_at: $journey_map_touch.updated_at
     reordered_count       : $resequenced.count
   }

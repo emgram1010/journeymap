@@ -71,6 +71,16 @@
     "severity": "info",
     "fix_hint": "Ask the person who created it, or an account admin. You can still open and read the map — only deleting it is restricted."
   },
+  "E-DEL-003": {
+    "code": "E-DEL-003",
+    "feature": "LINK-1",
+    "user_message": "The published version of another map links to this map, so work could still start from it. Remove that link, press Publish version on that map, then delete this one.",
+    "what_happened": "A map delete was refused because the newest published version of another map in the same architecture still links to it.",
+    "likely_cause": "The link was removed or never removed from the parent's live map, but the parent was not published again.",
+    "owner": "user",
+    "severity": "info",
+    "fix_hint": "Open the named map, remove the link (or confirm it is gone), press Publish version, then delete."
+  },
   "E-GOV-001": {
     "code": "E-GOV-001",
     "feature": "GOV-1",

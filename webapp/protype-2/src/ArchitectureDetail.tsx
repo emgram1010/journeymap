@@ -31,6 +31,7 @@ import {legacyKindToKind} from './mapkind/kindModel';
 import ScenariosTab from './ScenariosTab';
 import {MapTagChips, TagFilterBar, useMapTags, type MapTagsState} from './tags/MapTags';
 import {filterByTag} from './tags/tagModel';
+import MapDeleteLinkNote from './links/MapDeleteLinkNote';
 import CompareHealthView from './CompareHealthView';
 
 function relativeTime(value: string | number | null | undefined): string {
@@ -299,6 +300,7 @@ function MapTile({tagState, profile, isAdmin = false, onSetLabel, map, links, al
           <div className="absolute right-0 top-7 w-48 bg-white border border-zinc-200 rounded-lg shadow-lg z-10 p-3 text-xs">
             <p className="font-semibold text-zinc-800 mb-1">Delete map?</p>
             <p className="text-zinc-500 mb-3">This cannot be undone.</p>
+            <MapDeleteLinkNote mapId={map.id} />
             <div className="flex gap-2">
               <button onClick={() => {onDelete(); setMenuOpen(false);}} className="flex-1 py-1.5 bg-rose-600 text-white rounded-md font-medium hover:bg-rose-700">Delete</button>
               <button onClick={() => setConfirmDelete(false)} className="flex-1 py-1.5 border border-zinc-200 rounded-md text-zinc-600 hover:bg-zinc-50">Cancel</button>

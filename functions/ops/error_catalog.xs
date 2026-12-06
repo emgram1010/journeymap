@@ -990,6 +990,16 @@ function "ops/error_catalog" {
           severity     : "info"
           fix_hint     : "Use a shorter label; the full detail belongs in the target map."
         }
+        |set:"E-DEL-003":{
+          code         : "E-DEL-003"
+          feature      : "LINK-1"
+          user_message : "The published version of another map links to this map, so work could still start from it. Remove that link, press Publish version on that map, then delete this one."
+          what_happened: "A map delete was refused because the newest published version of another map in the same architecture still links to it."
+          likely_cause : "The link was removed from the parent live map, or never removed, but the parent was not published again."
+          owner        : "user"
+          severity     : "info"
+          fix_hint     : "Open the named map, remove the link (or confirm it is gone), press Publish version, then delete."
+        }
     }
   }
 
