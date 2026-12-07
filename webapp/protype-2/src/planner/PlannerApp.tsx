@@ -48,6 +48,10 @@ import { getTimelineReadiness, formatMinutesToTime, parseTimeToMinutes } from '.
 import { formatShortDate, generateDaysList, getDaysDifference } from './utils/dateUtils';
 import { COPILOT_OFF_MESSAGE, isSwitchedOffCopilot } from './aiAgentModel';
 import { useAccountCopilot } from './useAccountCopilot';
+import { useIsPhone } from './phone/useIsPhone';
+import { PhonePlanner } from './phone/PhonePlanner';
+import { PhoneErrorBoundary } from './phone/PhoneErrorBoundary';
+import { taskCreateBody } from './phone/phoneModel';
 
 export default function PlannerApp() {
   const [dataLoaded, setDataLoaded] = useState(false);
@@ -139,6 +143,8 @@ export default function PlannerApp() {
   const showArchivedRef = useRef(false);
   const {user: signedInUser} = useAuth();
   const isAccountAdmin = canManageTeam(signedInUser);
+  // MOB-1 — below 768px the planner renders its phone layout instead of the board.
+  const isPhone = useIsPhone();
 
   const reportActionError = (err: unknown) => {
     setActionError(err instanceof Error ? err.message : 'Something went wrong — please try again.');
@@ -875,14 +881,28 @@ export default function PlannerApp() {
     if (refuseCopilotOffTimeline(timelineId)) return;
     const agentOverride = assignee ? agentsInActiveWs.find(a => a.name === assignee) : undefined;
     if (agentOverride && refuseCopilotOff(agentOverride.id)) return;
-    createTask(Number(activeWorkspaceId), {
-      title,
-      duration_minutes: duration,
-      timeline_id: Number(timelineId),
-      ...(agentOverride ? { assignee_agent_id: Number(agentOverride.id) } : {}),
-    })
+    createTask(Number(activeWorkspaceId), taskCreateBody(title, duration, timelineId, agentOverride?.id))
       .then(() => refreshBoard())
       .catch(reportActionError);
+  };
+
+  // MOB-1 (US-MOB-1-03) — the phone's "+ Add task": the SAME create request
+  // as the column's inline add (taskCreateBody), after the same idempotent
+  // "open this person's day" the board's no-timeline path uses. Returns the
+  // message instead of toasting it, so the phone sheet can keep the typing
+  // and show the reason beside the form.
+  const handlePhoneAddTask = async (agentId: string, day: string, title: string, minutes: number): Promise<string | null> => {
+    if (!activeWorkspaceId) return 'Open a plan first.';
+    const agent = agents.find(a => a.id === agentId);
+    if (agent && isSwitchedOffCopilot(agent, accountCopilot)) return COPILOT_OFF_MESSAGE;
+    try {
+      const { timeline } = await createTimeline(Number(activeWorkspaceId), Number(agentId), day);
+      await createTask(Number(activeWorkspaceId), taskCreateBody(title, minutes, String(timeline.id)));
+      await refreshBoard();
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : 'Something went wrong — please try again.';
+    }
   };
 
   // Move Task to Backlog (PLN-7's `place`, destination omitted).
@@ -1515,6 +1535,36 @@ export default function PlannerApp() {
     );
   }
 
+  // MOB-1 — one week grid for the desktop and the phone's week box.
+  const scheduleGrid = (
+    <ScheduleGrid
+      workspace={activeWorkspace}
+      agents={agentsInActiveWs}
+      timelines={timelinesInActiveWs}
+      tasks={tasks}
+      onOpenJob={openJob}
+      windowsByJob={windowsByJob}
+      onOpenCellInPlan={(date, agentId) => {
+        setActiveDay(date);
+        setActiveAgentId(agentId);
+        const tl = timelines.find(t => t.workspaceId === activeWorkspaceId && t.agentId === agentId && t.plannedDate === date);
+        if (tl) setActiveTimelineId(tl.id);
+        setViewMode('plan');
+      }}
+      onCreateTimelineForCell={handleStartTimelineForAgentDay}
+      onMoveTimelineCell={handleMoveTimelineCell}
+      onDropTaskOnTimelineCell={handleDropTaskOnTimelineCell}
+      onDropTaskOnEmptyCell={handleDropTaskOnEmptyCell}
+      onToggleAgentVisibility={handleToggleAgentVisibility}
+      onShowAllAgents={handleShowAllAgents}
+      onHideAllAgents={handleHideAllAgents}
+      onOpenAddAgentModal={handleOpenAddAgentModal}
+      onEditAgent={handleOpenEditAgentModal}
+      viewSwitcher={viewSwitcher}
+      buildPlanButton={renderBuildPlanButton()}
+    />
+  );
+
   return (
     <div id="emgram-planner-app" className="flex h-full w-full overflow-hidden bg-white text-neutral-900 font-sans antialiased">
       {isLoadingBoard && (
@@ -1530,7 +1580,7 @@ export default function PlannerApp() {
       {actionError && (
         <div
           id="action-error-toast"
-          className="absolute top-3 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-lg bg-red-50 border border-red-200 shadow-sm px-3.5 py-2 text-xs text-red-800"
+          className="absolute top-3 left-1/2 -translate-x-1/2 z-50 max-md:w-max max-w-[min(28rem,calc(100vw-1.5rem))] rounded-lg bg-red-50 border border-red-200 shadow-sm px-3.5 py-2 text-xs text-red-800"
         >
           {actionError}
         </div>
@@ -1539,13 +1589,69 @@ export default function PlannerApp() {
       {boardNotice && !actionError && (
         <div
           id="board-notice-toast"
-          className="absolute top-3 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-lg bg-emerald-50 border border-emerald-200 shadow-sm px-3.5 py-2 text-xs text-emerald-900"
+          className="absolute top-3 left-1/2 -translate-x-1/2 z-50 max-md:w-max max-w-[min(28rem,calc(100vw-1.5rem))] rounded-lg bg-emerald-50 border border-emerald-200 shadow-sm px-3.5 py-2 text-xs text-emerald-900"
         >
           {boardNotice}
         </div>
       )}
 
-      {/* MAIN VIEW AREA */}
+      {isPhone ? (
+        <PhoneErrorBoundary>
+          <PhonePlanner
+            workspaces={workspaces}
+            activeWorkspace={activeWorkspace}
+            onSelectWorkspace={handleSelectWorkspace}
+            onCreatePlan={handleOpenCreateWorkspaceModal}
+            onRenameWorkspace={handleRenameWorkspace}
+            onOpenWorkspaceSettings={() => setIsWorkspaceSettingsOpen(true)}
+            onOpenTemplates={() => setIsTemplatesOpen(true)}
+            onOpenAgentProfiles={() => setIsAgentProfilesOpen(true)}
+            onOpenRepeat={isRepeatPlanUiEnabled() ? () => setIsRepeatOpen(true) : undefined}
+            agents={agentsInActiveWs}
+            timelines={timelinesInActiveWs}
+            tasks={tasks}
+            backlogTasks={backlogTasksInActiveWs}
+            activeDay={activeDay}
+            onChangeDay={setActiveDay}
+            onOpenTask={handleOpenTaskEditModal}
+            onOpenTimeline={handleOpenTimelineEditModal}
+            onOpenJob={openJob}
+            onAddTask={handlePhoneAddTask}
+            onReorder={handleReorderTasks}
+            onMoveTo={handleMoveTaskToAgentDay}
+            onReturnToUnscheduled={handleMoveTaskToBacklog}
+            onRemoveTask={handleDeleteTask}
+            onUnassignJob={handleRequestUnscheduleJobSlot}
+            onPublish={handleRequestPublishConfirm}
+            onRepublish={handleRepublishTimeline}
+            onPublishDay={handleOpenBulkPublishModal}
+            workspaceId={activeWorkspaceId || null}
+            jobsReloadNonce={jobsReloadNonce}
+            onCreateBacklogTask={(title, minutes) => handleCreateBacklogTask(title, minutes)}
+            onAssignBacklogTask={(taskId, agentId, day) => handleAddBacklogTaskToAgentDay(taskId, agentId, day)}
+            onAssignCard={handlePlaceJobCard}
+            onToggleAgent={handleToggleAgentVisibility}
+            onShowAllAgents={handleShowAllAgents}
+            onAddAgent={handleOpenAddAgentModal}
+            onEditAgent={handleOpenEditAgentModal}
+            jobsList={
+              <JobsColumn
+                fullWidth
+                workspaceId={activeWorkspaceId || null}
+                reloadNonce={jobsReloadNonce}
+                onOpenJobs={(focusJobId) => {
+                  if (focusJobId != null) openJob(focusJobId);
+                  else setIsJobsOpen(true);
+                }}
+                windowsByJob={windowsByJob}
+                placementsByJob={jobPlacementMap}
+              />
+            }
+            weekGrid={scheduleGrid}
+          />
+        </PhoneErrorBoundary>
+      ) : (
+      /* MAIN VIEW AREA */
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         {/* HEADER (56px) with Workspace Switcher, Planning Window, View Mode Switcher */}
         <Header
@@ -1693,32 +1799,7 @@ export default function PlannerApp() {
               </div>
             ) : (
               /* SCHEDULE GRID (Section 4: Agents × Days Matrix) */
-              <ScheduleGrid
-                workspace={activeWorkspace}
-                agents={agentsInActiveWs}
-                timelines={timelinesInActiveWs}
-                tasks={tasks}
-                onOpenJob={openJob}
-                windowsByJob={windowsByJob}
-                onOpenCellInPlan={(date, agentId) => {
-                  setActiveDay(date);
-                  setActiveAgentId(agentId);
-                  const tl = timelines.find(t => t.workspaceId === activeWorkspaceId && t.agentId === agentId && t.plannedDate === date);
-                  if (tl) setActiveTimelineId(tl.id);
-                  setViewMode('plan');
-                }}
-                onCreateTimelineForCell={handleStartTimelineForAgentDay}
-                onMoveTimelineCell={handleMoveTimelineCell}
-                onDropTaskOnTimelineCell={handleDropTaskOnTimelineCell}
-                onDropTaskOnEmptyCell={handleDropTaskOnEmptyCell}
-                onToggleAgentVisibility={handleToggleAgentVisibility}
-                onShowAllAgents={handleShowAllAgents}
-                onHideAllAgents={handleHideAllAgents}
-                onOpenAddAgentModal={handleOpenAddAgentModal}
-                onEditAgent={handleOpenEditAgentModal}
-                viewSwitcher={viewSwitcher}
-                buildPlanButton={renderBuildPlanButton()}
-              />
+              scheduleGrid
             )}
 
             {/* UNPLANNED BACKLOG DRAWER (Enabled without expand/collapse, drop target & task provider) */}
@@ -1759,6 +1840,7 @@ export default function PlannerApp() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Centered Edit Modal over dimmed scrim */}
       <EditModal

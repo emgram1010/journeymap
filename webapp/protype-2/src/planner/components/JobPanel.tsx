@@ -188,7 +188,7 @@ export function JobPanel({
       id="job-panel"
       data-testid="job-panel"
       aria-label="Job details"
-      className="fixed top-0 right-0 z-40 h-full w-full sm:w-[440px] bg-white border-l border-neutral-200 shadow-xl flex flex-col"
+      className="mob-touch fixed top-0 right-0 z-40 h-full w-full sm:w-[440px] bg-white border-l border-neutral-200 shadow-xl flex flex-col"
     >
       {/* ── What is it ─────────────────────────────────────────────── */}
       <div className="px-5 py-4 border-b border-neutral-200 bg-neutral-50 shrink-0">
@@ -236,7 +236,7 @@ export function JobPanel({
             type="button"
             onClick={onClose}
             aria-label="Close job"
-            className="p-1 rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/50 shrink-0"
+            className="p-1 max-md:w-11 max-md:h-11 max-md:flex max-md:items-center max-md:justify-center rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/50 shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

@@ -522,7 +522,7 @@ export default function AppLayout({children}: {children: React.ReactNode}) {
           type="button"
           id="copilot-open-btn"
           onClick={() => setCopilotOpen(true)}
-          className="fixed bottom-4 right-4 z-30 inline-flex items-center gap-2 rounded-full bg-indigo-600 text-white px-4 py-2 text-sm shadow-lg hover:bg-indigo-700"
+          className={`fixed bottom-4 right-4 z-30 ${pathname.startsWith('/planner') ? 'max-md:bottom-20 max-md:right-3 max-md:px-3' : ''} inline-flex items-center gap-2 rounded-full bg-indigo-600 text-white px-4 py-2 text-sm shadow-lg hover:bg-indigo-700`}
         >
           <MessageSquare className="w-4 h-4" /> Copilot
         </button>

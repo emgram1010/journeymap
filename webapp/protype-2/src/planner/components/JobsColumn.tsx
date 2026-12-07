@@ -40,11 +40,13 @@ interface JobsColumnProps {
   windowsByJob: Map<number, RawTimeWindow & {work_item_id: number}>;
   /** PUX-4 — where each job sits on the board, keyed by work_item_id as text. */
   placementsByJob: Map<string, Placement[]>;
+  /** MOB-1 — the phone's Jobs tab: the same list, full width, bigger type. */
+  fullWidth?: boolean;
 }
 
 type JobFilter = 'all' | 'needs' | 'window';
 
-export function JobsColumn({workspaceId, reloadNonce, onOpenJobs, windowsByJob, placementsByJob}: JobsColumnProps) {
+export function JobsColumn({workspaceId, reloadNonce, onOpenJobs, windowsByJob, placementsByJob, fullWidth}: JobsColumnProps) {
   const [jobs, setJobs] = useState<WorkItemListEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,7 +104,7 @@ export function JobsColumn({workspaceId, reloadNonce, onOpenJobs, windowsByJob, 
     <aside
       id="jobs-column"
       aria-label="Every job in this plan"
-      className="w-72 shrink-0 h-full flex flex-col border-r border-neutral-200 bg-neutral-50/40"
+      className={`${fullWidth ? 'w-full flex-1 min-h-0 phone-jobs' : 'w-72 shrink-0 h-full border-r border-neutral-200'} flex flex-col bg-neutral-50/40`}
     >
       <div className="px-3 py-2 border-b border-neutral-200 flex flex-col gap-1.5 shrink-0 bg-neutral-50/60">
         <div className="flex items-center justify-between">

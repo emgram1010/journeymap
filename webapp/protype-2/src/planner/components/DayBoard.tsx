@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Agent, Timeline, Task, Workspace } from '../types';
 import { canRepublish, cardSubtitle, versionBadge } from '../boardModel';
+import { reorderBySwap } from '../phone/phoneModel';
 import { markedOnDay, totalMarked } from '../reviewModel';
 import { isPlacementOutsideWindow, type TimeWindow } from '../timeWindowModel';
 import { CapacityHint } from './CapacityHint';
@@ -189,13 +190,9 @@ export function DayBoard({
 
   // Reorder a task with its immediate neighbor (Move up / Move down)
   const handleMoveTaskSeq = (timeline: Timeline, index: number, direction: 'up' | 'down') => {
-    const timelineTasks = tasks.filter(t => t.timelineId === timeline.id).sort((a, b) => a.seq - b.seq);
-    const targetIndex = direction === 'up' ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= timelineTasks.length) return;
-    const updated = [...timelineTasks];
-    const [moved] = updated.splice(index, 1);
-    updated.splice(targetIndex, 0, moved);
-    const resequenced = updated.map((t, idx) => ({ ...t, seq: idx + 1 }));
+    // MOB-1: one rule for the board and the phone (phoneModel.reorderBySwap).
+    const resequenced = reorderBySwap(tasks.filter(t => t.timelineId === timeline.id), index, direction);
+    if (!resequenced) return;
     onReorderTasksInTimeline(timeline.id, resequenced);
   };
 

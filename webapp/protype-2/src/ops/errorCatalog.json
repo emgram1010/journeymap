@@ -4116,5 +4116,15 @@
     "owner": "user",
     "severity": "info",
     "fix_hint": "Change the existing link (update_link or the link editor) instead of adding another."
+  },
+  "E-MOB-001": {
+    "code": "E-MOB-001",
+    "feature": "MOB-1",
+    "user_message": "This screen didn't load on your phone. Tap Try again, or open the planner on a computer.",
+    "what_happened": "The phone layout of the planner hit an error while drawing and was replaced by this message. Nothing was saved or lost by the error itself.",
+    "likely_cause": "Unexpected data in the plan (for example a task or day missing a field the phone screen reads), or a bug in the phone layout.",
+    "owner": "engineer",
+    "severity": "warn",
+    "fix_hint": "Check the Health page for planner.phone_render_failed with the screen name; the desktop layout is unaffected."
   }
 }

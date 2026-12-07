@@ -1010,7 +1010,7 @@ export function EditModal({
   return (
     <div 
       id="edit-modal-overlay"
-      className="fixed inset-0 z-50 bg-neutral-950/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-100"
+      className="fixed inset-0 z-50 bg-neutral-950/40 backdrop-blur-xs flex items-center justify-center p-0 md:p-4 animate-in fade-in duration-100"
       onClick={handleRequestClose}
     >
       <div 
@@ -1019,11 +1019,11 @@ export function EditModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="bg-white rounded-lg shadow-xl border border-neutral-200 w-full max-w-lg flex flex-col max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-100"
+        className="bg-white md:rounded-lg shadow-xl border border-neutral-200 w-full md:max-w-lg flex flex-col h-[100dvh] md:h-auto md:max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="h-14 px-6 border-b border-neutral-200 flex items-center justify-between bg-neutral-50 shrink-0">
+        <div className="h-14 px-4 md:px-6 border-b border-neutral-200 flex items-center justify-between bg-neutral-50 shrink-0">
           <div className="flex items-center gap-2">
             <h2 id="modal-title" className="text-sm font-bold text-neutral-900">
               {entity.type === 'task'
@@ -1042,7 +1042,7 @@ export function EditModal({
             id="modal-close-x-btn"
             type="button"
             onClick={handleRequestClose}
-            className="p-1 rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/50 transition-colors"
+            className="p-1 max-md:w-11 max-md:h-11 max-md:flex max-md:items-center max-md:justify-center rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-200/50 transition-colors"
             aria-label="Close dialog"
           >
             <X className="w-4 h-4" />
@@ -1050,7 +1050,7 @@ export function EditModal({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto flex-1 flex flex-col gap-4">
+        <div className="p-4 md:p-6 overflow-y-auto flex-1 flex flex-col gap-4">
           {entity.type === 'task' ? (
             <>
               {/* GAP-FIX W1 — provenance for a slot that is a job step.
@@ -1139,7 +1139,7 @@ export function EditModal({
               </div>
 
               {/* Start Time & Duration */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1">
                     Planned Start

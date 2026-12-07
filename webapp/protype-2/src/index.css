@@ -726,3 +726,19 @@
   -moz-osx-font-smoothing: grayscale;
   user-select: none;
 }
+
+/* MOB-1 — the phone's Jobs tab reuses the desktop Jobs column; lift its
+   10–11px text and small buttons to readable, tappable sizes below md. */
+@media (max-width: 767px) {
+  .phone-jobs { font-size: 15px; }
+  .phone-jobs :where(.text-\[10px\], .text-\[11px\], .text-xs) { font-size: 13px; line-height: 1.35; }
+  .phone-jobs :where(button, input, select) { min-height: 44px; }
+}
+
+/* MOB-1 — planner dialogs on a phone: 16px inputs (no iOS zoom on focus)
+   and 44px tap targets, without touching the desktop. */
+@media (max-width: 767px) {
+  #emgram-planner-app :where(input, select, textarea) { font-size: 16px; }
+  #emgram-planner-app :where([role='dialog'], [role='alertdialog'], .mob-touch) :where(button, input, select) { min-height: 44px; }
+  #emgram-planner-app :where([role='dialog'], [role='alertdialog'], .mob-touch) :where(input[type='checkbox'], input[type='radio']) { min-height: 0; }
+}
